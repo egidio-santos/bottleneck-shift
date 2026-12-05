@@ -101,6 +101,7 @@ namespace Quantum.Prototypes {
   [Quantum.Prototypes.Prototype(typeof(Quantum.Machine))]
   public unsafe class MachinePrototype : ComponentPrototype<Quantum.Machine> {
     public Int32 MachineIndex;
+    public QBoolean HandOperated;
     public Int32 ProcessTimeTicks;
     public Int32 SetupTimeTicks;
     public Int32 SetUpFor;
@@ -111,6 +112,7 @@ namespace Quantum.Prototypes {
     public QBoolean InRun;
     public Int32 RunElapsedTicks;
     public Int32 RunLengthTicks;
+    public Int32 RunAdvancedOnTick;
     public QBoolean Blocked;
     public Quantum.QEnum32<MachineActivity> Activity;
     public Int32 TicksInRun;
@@ -124,6 +126,7 @@ namespace Quantum.Prototypes {
     }
     public void Materialize(Frame frame, ref Quantum.Machine result, in PrototypeMaterializationContext context = default) {
       result.MachineIndex = this.MachineIndex;
+      result.HandOperated = this.HandOperated;
       result.ProcessTimeTicks = this.ProcessTimeTicks;
       result.SetupTimeTicks = this.SetupTimeTicks;
       result.SetUpFor = this.SetUpFor;
@@ -134,6 +137,7 @@ namespace Quantum.Prototypes {
       result.InRun = this.InRun;
       result.RunElapsedTicks = this.RunElapsedTicks;
       result.RunLengthTicks = this.RunLengthTicks;
+      result.RunAdvancedOnTick = this.RunAdvancedOnTick;
       result.Blocked = this.Blocked;
       result.Activity = this.Activity;
       result.TicksInRun = this.TicksInRun;
@@ -308,6 +312,7 @@ namespace Quantum.Prototypes {
     public Int32 DashTicksLeft;
     public Int32 DashCooldownTicksLeft;
     public QBoolean IsSettingUp;
+    public QBoolean IsWorkingParts;
     public override Boolean AddToEntity(FrameBase f, EntityRef entity, in PrototypeMaterializationContext context) {
       Quantum.Worker component = default;
       Materialize((Frame)f, ref component, in context);
@@ -321,6 +326,7 @@ namespace Quantum.Prototypes {
       result.DashTicksLeft = this.DashTicksLeft;
       result.DashCooldownTicksLeft = this.DashCooldownTicksLeft;
       result.IsSettingUp = this.IsSettingUp;
+      result.IsWorkingParts = this.IsWorkingParts;
     }
   }
 }

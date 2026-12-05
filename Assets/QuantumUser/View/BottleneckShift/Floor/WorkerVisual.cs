@@ -62,7 +62,7 @@ namespace BottleneckShift.View {
 
     public void Bump(float strength) => _punch.Kick(strength);
 
-    public void Update(Vector2 position, Vector2 facing, bool dashing, bool carrying, bool settingUp, float deltaTime) {
+    public void Update(Vector2 position, Vector2 facing, bool dashing, bool carrying, bool settingUp, bool workingParts, float deltaTime) {
       var time = Time.time;
       _root.position = new Vector3(position.x, 0f, position.y);
       var facingRotation = Quaternion.Euler(0f, Look.Yaw(facing), 0f);
@@ -91,6 +91,10 @@ namespace BottleneckShift.View {
         bob = Mathf.Abs(Mathf.Sin(time * 14f)) * 0.05f;
         lean = 14f;
       }
+      if (workingParts) {
+        bob = Mathf.Abs(Mathf.Sin(time * 9f)) * 0.03f;
+        lean = 18f + Mathf.Sin(time * 18f) * 4f;
+      }
       if (time < _shakeUntil) {
         var age = 1f - (_shakeUntil - time) / ShakeSeconds;
         yawWiggle = Mathf.Sin(age * Mathf.PI * 6f) * 18f * (1f - age);
@@ -103,8 +107,10 @@ namespace BottleneckShift.View {
       _arms = Mathf.MoveTowards(_arms, carrying ? 1f : 0f, deltaTime / ArmSeconds);
       var swing = Mathf.Sin(_stride) * 25f * gait * (1f - _arms);
       var hammer = settingUp ? Mathf.Sin(time * 14f) * 30f : 0f;
-      _leftArm.localRotation = Quaternion.Euler(Mathf.Lerp(swing, -80f, _arms) + hammer, 0f, 0f);
-      _rightArm.localRotation = Quaternion.Euler(Mathf.Lerp(-swing, -80f, _arms) - hammer, 0f, 0f);
+      var push = workingParts ? Mathf.Sin(time * 18f) * 22f : 0f;
+      var reach = workingParts ? 1f : _arms;
+      _leftArm.localRotation = Quaternion.Euler(Mathf.Lerp(swing, -80f, reach) + hammer + push, 0f, 0f);
+      _rightArm.localRotation = Quaternion.Euler(Mathf.Lerp(-swing, -80f, reach) - hammer + push, 0f, 0f);
     }
 
     public void Destroy() {

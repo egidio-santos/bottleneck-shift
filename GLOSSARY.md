@@ -37,7 +37,7 @@ Any fixed spot a Worker interacts with, such as the raw material rack, the inspe
 _Avoid_: Workstation, post
 
 **Machine**:
-A Station that processes Parts through Setups and Runs, holding one Tote at a time. Every Machine is a Station; not every Station is a Machine.
+A Station that processes Parts through Setups and Runs, holding one Tote at a time. A Machine is either hand-operated or automatic. Every Machine is a Station; not every Station is a Machine.
 
 **Blocked**:
 The state of a Machine whose Run has finished while the Tote is still on it. It cannot start another Run until a Worker carries the Tote away.
@@ -52,15 +52,15 @@ The work a Worker does at a Machine to switch it from one Part type to another. 
 _Avoid_: Changeover, tooling, prep
 
 **Run**:
-A Machine processing the Batch in a loaded Tote on its own, with no Worker needed until it finishes.
+A Machine processing the Batch in a loaded Tote one Part after another. On a hand-operated Machine the Run moves only while a Worker holds the button and pauses, keeping its progress, when they let go; a second Worker adds no speed. On an automatic Machine one press starts the Run and it goes on its own until it finishes.
 _Avoid_: Cycle, job
 
 **Process time**:
-The time a Machine needs for one Part, rolled for each Part within the range shown on the Machine.
+The time a Machine needs for one Part, shown on the Machine. It is fixed at the start of a Shift from the number of Workers, and may be rolled for each Part within a range.
 _Avoid_: Cycle time, duration
 
 **Utilization**:
-The share of a Shift a Machine spends in a Run.
+The share of a Shift a Machine spends processing Parts. A paused Run on a hand-operated Machine does not count.
 _Avoid_: Efficiency, uptime
 
 **Upgrade**:

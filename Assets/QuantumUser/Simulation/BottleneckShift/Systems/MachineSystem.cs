@@ -6,20 +6,10 @@ namespace Quantum {
       }
       foreach (var pair in f.Unsafe.GetComponentBlockIterator<Machine>()) {
         var machine = pair.Component;
-        if (!machine->InRun) {
-          continue;
-        }
-        machine->RunElapsedTicks++;
-        if (machine->RunElapsedTicks >= machine->RunLengthTicks) {
-          FinishRun(f, machine);
+        if (machine->InRun && !machine->HandOperated) {
+          MachineRuns.AdvanceOneTick(f, machine);
         }
       }
-    }
-
-    static void FinishRun(Frame f, Machine* machine) {
-      machine->InRun = false;
-      machine->Blocked = true;
-      f.Unsafe.GetPointer<Tote>(machine->Tote)->RouteStepsDone += 1;
     }
   }
 }

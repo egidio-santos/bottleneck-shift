@@ -52,6 +52,7 @@ namespace Quantum.Prototypes.Unity {
   [System.SerializableAttribute()]
   public unsafe partial class MachinePrototype : Quantum.QuantumUnityPrototypeAdapter<Quantum.Prototypes.MachinePrototype> {
     public Int32 MachineIndex;
+    public QBoolean HandOperated;
     public Int32 ProcessTimeTicks;
     public Int32 SetupTimeTicks;
     public Int32 SetUpFor;
@@ -62,6 +63,7 @@ namespace Quantum.Prototypes.Unity {
     public QBoolean InRun;
     public Int32 RunElapsedTicks;
     public Int32 RunLengthTicks;
+    public Int32 RunAdvancedOnTick;
     public QBoolean Blocked;
     public Quantum.QEnum32<MachineActivity> Activity;
     public Int32 TicksInRun;
@@ -72,6 +74,7 @@ namespace Quantum.Prototypes.Unity {
     public override Quantum.Prototypes.MachinePrototype Convert(Quantum.QuantumEntityPrototypeConverter converter) {
       var result = new Quantum.Prototypes.MachinePrototype();
       converter.Convert(this.MachineIndex, out result.MachineIndex);
+      converter.Convert(this.HandOperated, out result.HandOperated);
       converter.Convert(this.ProcessTimeTicks, out result.ProcessTimeTicks);
       converter.Convert(this.SetupTimeTicks, out result.SetupTimeTicks);
       converter.Convert(this.SetUpFor, out result.SetUpFor);
@@ -82,6 +85,7 @@ namespace Quantum.Prototypes.Unity {
       converter.Convert(this.InRun, out result.InRun);
       converter.Convert(this.RunElapsedTicks, out result.RunElapsedTicks);
       converter.Convert(this.RunLengthTicks, out result.RunLengthTicks);
+      converter.Convert(this.RunAdvancedOnTick, out result.RunAdvancedOnTick);
       converter.Convert(this.Blocked, out result.Blocked);
       converter.Convert(this.Activity, out result.Activity);
       converter.Convert(this.TicksInRun, out result.TicksInRun);
@@ -120,6 +124,7 @@ namespace Quantum.Prototypes.Unity {
     public Int32 DashTicksLeft;
     public Int32 DashCooldownTicksLeft;
     public QBoolean IsSettingUp;
+    public QBoolean IsWorkingParts;
     partial void ConvertUser(Quantum.QuantumEntityPrototypeConverter converter, ref Quantum.Prototypes.WorkerPrototype prototype);
     public override Quantum.Prototypes.WorkerPrototype Convert(Quantum.QuantumEntityPrototypeConverter converter) {
       var result = new Quantum.Prototypes.WorkerPrototype();
@@ -130,6 +135,7 @@ namespace Quantum.Prototypes.Unity {
       converter.Convert(this.DashTicksLeft, out result.DashTicksLeft);
       converter.Convert(this.DashCooldownTicksLeft, out result.DashCooldownTicksLeft);
       converter.Convert(this.IsSettingUp, out result.IsSettingUp);
+      converter.Convert(this.IsWorkingParts, out result.IsWorkingParts);
       ConvertUser(converter, ref result);
       return result;
     }

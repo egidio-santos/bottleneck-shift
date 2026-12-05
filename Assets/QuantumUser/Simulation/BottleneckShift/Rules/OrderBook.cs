@@ -2,16 +2,22 @@ namespace Quantum {
   using System;
 
   public static unsafe class OrderBook {
-    public static void CreateSchedule(Frame f, ShiftConfig shift) {
+    public static void CreateSchedule(Frame f, ShiftConfig shift, int workerCount) {
+      foreach (var pair in f.GetComponentIterator<Order>()) {
+        f.Destroy(pair.Entity);
+      }
       var fallTicks = ShiftAssets.ToTicks(f, shift.OrderPriceFallSeconds);
       for (int i = 0; i < shift.OrderSchedule.Length; i++) {
         var spec = shift.OrderSchedule[i];
+        if (!spec.IsInScheduleFor(workerCount)) {
+          continue;
+        }
         var dueTick = ShiftAssets.ToTicks(f, spec.DueSeconds);
         var e = f.Create();
         f.Add(e, new Order {
           ScheduleIndex = i,
           PartType = spec.PartType,
-          Quantity = spec.QuantityFor(1),
+          Quantity = spec.QuantityFor(workerCount),
           ArrivalTick = ShiftAssets.ToTicks(f, spec.ArrivalSeconds),
           DueTick = dueTick,
           CancelTick = dueTick + Math.Max(1, fallTicks),
@@ -19,15 +25,6 @@ namespace Quantum {
           Status = OrderStatus.Upcoming,
           ClosedTick = -1,
         });
-      }
-    }
-
-    public static void ScaleToWorkerCount(Frame f, int workerCount) {
-      var shift = ShiftAssets.Shift(f);
-      foreach (var pair in f.Unsafe.GetComponentBlockIterator<Order>()) {
-        if (pair.Component->Status == OrderStatus.Upcoming) {
-          pair.Component->Quantity = shift.OrderSchedule[pair.Component->ScheduleIndex].QuantityFor(workerCount);
-        }
       }
     }
 

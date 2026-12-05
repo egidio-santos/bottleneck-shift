@@ -14,6 +14,10 @@ namespace BottleneckShift.Simulation.Tests {
     public float WastedTripChance;
     public float LookAtOrdersChance;
     public float LookAtOrdersSeconds;
+    public float HoldReactionSecondsMin;
+    public float HoldReactionSecondsMax;
+    public float LetGoEarlyChance;
+    public float HoldOverrunSecondsMax;
 
     public static HumanHandicap None => new HumanHandicap();
 
@@ -30,6 +34,10 @@ namespace BottleneckShift.Simulation.Tests {
       WastedTripChance = 0.06f,
       LookAtOrdersChance = 0.08f,
       LookAtOrdersSeconds = 1.5f,
+      HoldReactionSecondsMin = 0.2f,
+      HoldReactionSecondsMax = 0.5f,
+      LetGoEarlyChance = 0.2f,
+      HoldOverrunSecondsMax = 0.3f,
     };
 
     public bool IsOn => Name != "none";

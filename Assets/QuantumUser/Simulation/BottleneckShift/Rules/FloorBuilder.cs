@@ -10,9 +10,8 @@ namespace Quantum {
       var floor = ShiftAssets.Floor(f);
       BuildEdges(f, floor);
       BuildStations(f, shift, floor);
-      OrderBook.CreateSchedule(f, shift);
       WorkerRoster.AddWorkersForJoinedPlayers(f);
-      OrderBook.ScaleToWorkerCount(f, WorkerRoster.Count(f));
+      WorkerCountScaling.Apply(f, WorkerRoster.Count(f));
     }
 
     static void ClearFloor(Frame f) {
@@ -35,7 +34,7 @@ namespace Quantum {
       for (int i = 0; i < Constants.MaxPartTypes; i++) {
         g->DockSurplus[i] = 0;
       }
-      g->ProfitTargetCents = shift.ProfitTargetCents;
+      g->ProfitTargetCents = 0;
       g->ProfitTargetReached = false;
       g->Bottleneck = default;
     }
@@ -59,7 +58,6 @@ namespace Quantum {
 
     static void BuildStations(Frame f, ShiftConfig shift, FloorConfig floor) {
       var machineIndex = 0;
-      var slowestProcessTicks = -1;
       for (int i = 0; i < floor.Stations.Length; i++) {
         var spec = floor.Stations[i];
         var halfSize = spec.Size / 2;
@@ -79,19 +77,14 @@ namespace Quantum {
             f.Add(e, new Dock());
             break;
           case StationKind.Machine:
-            var machine = new Machine {
+            f.Add(e, new Machine {
               MachineIndex = machineIndex,
-              ProcessTimeTicks = ShiftAssets.ToTicks(f, spec.ProcessSeconds),
-              SetupTimeTicks = ShiftAssets.ToTicks(f, spec.SetupSeconds),
+              HandOperated = spec.HandOperated,
               SetUpFor = machineIndex < shift.InitialSetUpFor.Length ? shift.InitialSetUpFor[machineIndex] : 0,
               SetupTowards = -1,
               SetupAdvancedOnTick = -1,
-            };
-            f.Add(e, machine);
-            if (machine.ProcessTimeTicks > slowestProcessTicks) {
-              slowestProcessTicks = machine.ProcessTimeTicks;
-              f.Global->Bottleneck = e;
-            }
+              RunAdvancedOnTick = -1,
+            });
             machineIndex++;
             break;
         }

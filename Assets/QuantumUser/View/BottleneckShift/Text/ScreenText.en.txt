@@ -14,6 +14,7 @@ station.Oven = Oven
 station.Shipping dock = Shipping
 
 machine.process = {0} s per part
+machine.processByHand = Hold: {0} s per part
 machine.setup = Setup {0} s
 machine.setFor = Set for {0}
 machine.state.empty = Empty
@@ -22,6 +23,8 @@ machine.state.wrongStep = Wrong parts
 machine.state.needsSetup = Needs setup
 machine.state.setup = Setup {0}%
 machine.state.run = Run {0} of {1}
+machine.state.work = Part {0} of {1}
+machine.state.paused = Paused {0} of {1}
 machine.state.blocked = Blocked
 
 tote.label = {0} {1}
@@ -37,9 +40,13 @@ prompt.carry.TakeToteOffMachine = Take tote
 prompt.carry.SetToteOnMachine = Load
 prompt.carry.Ship = Ship
 prompt.carry.SetDown = Set down
+prompt.carry.SwapTotes = Swap totes
 prompt.use.AddPart = Add part
 prompt.use.SetUp = Set up
 prompt.use.StartRun = Start run
+prompt.use.WorkParts = Work parts
+prompt.use.WorkParts.Saw = Saw
+prompt.use.WorkParts.Mill = Mill
 
 refusal.ToteAtLimit = Tote is full
 refusal.OtherPartType = Tote holds other parts
@@ -50,6 +57,7 @@ refusal.NoRoomToSetDown = No room to set down
 refusal.MachineInRun = Machine is running
 refusal.MachineBlocked = Take the finished tote off first
 refusal.NoToteOnMachine = Put a tote on first
+refusal.RunNotFinished = Finish the parts first
 
 hud.timeLeft = Time left
 hud.cash = Cash
@@ -93,7 +101,7 @@ lobby.device.KeyboardRight = Keyboard right
 lobby.device.lost = Controller lost
 lobby.controls.move = Move
 lobby.controls.carry = Pick up, set down, ship
-lobby.controls.use = Take parts, set up (hold), start run
+lobby.controls.use = Take parts, start run; hold to set up, saw, mill
 lobby.controls.dash = Dash
 lobby.controls.start = Start the shift
 lobby.pad.move = Left stick, D-pad

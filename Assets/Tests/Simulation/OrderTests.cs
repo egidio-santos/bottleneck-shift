@@ -17,8 +17,8 @@ namespace BottleneckShift.Simulation.Tests {
         shift.OrderPriceFallSeconds = priceFallSeconds;
         shift.InitialSetUpFor = new[] { 0, 0, 0 };
         foreach (var station in floor.Stations) {
-          station.ProcessSeconds = FP._0_10;
-          station.SetupSeconds = FP._0_10;
+          station.ProcessSecondsByWorkerCount = new[] { FP._0_10 };
+          station.SetupSecondsByWorkerCount = new[] { FP._0_10 };
         }
       });
       driver.StartShift();

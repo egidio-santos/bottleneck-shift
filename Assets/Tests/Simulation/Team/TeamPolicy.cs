@@ -1,7 +1,7 @@
 namespace BottleneckShift.Simulation.Tests {
   public enum ReleaseRule {
     PacedToTheOven,
-    WheneverTheSawIsFree,
+    WheneverNothingWaitsForTheSaw,
     ForEveryOrderShown,
   }
 
@@ -10,21 +10,25 @@ namespace BottleneckShift.Simulation.Tests {
     public ReleaseRule Release;
     public bool FullTotesOnly;
     public bool QueueByDueTimeAndSetup;
-    public float RopeSecondsOfOvenWork = 80f;
+    public float RopeSecondsOfOvenWork = 35f;
     public bool StopReleasingInTime;
     public int UpcomingOrdersSeen = 2;
     public float HelpAfterSeconds = 1.5f;
+    public bool UseToteSwap = true;
+    public float StageForTheOvenSeconds = 5f;
+    public float MaxOvenSecondsPerTote = float.MaxValue;
 
     public static TeamPolicy Paced => new TeamPolicy {
       Name = "paced",
       Release = ReleaseRule.PacedToTheOven,
       QueueByDueTimeAndSetup = true,
       StopReleasingInTime = true,
+      MaxOvenSecondsPerTote = 16f,
     };
 
     public static TeamPolicy EveryMachineBusy => new TeamPolicy {
       Name = "every machine busy",
-      Release = ReleaseRule.WheneverTheSawIsFree,
+      Release = ReleaseRule.WheneverNothingWaitsForTheSaw,
       FullTotesOnly = true,
     };
 

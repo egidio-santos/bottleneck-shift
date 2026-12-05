@@ -36,6 +36,7 @@ component Dock {
 
 component Machine {
   Int32 MachineIndex;
+  Boolean HandOperated;
   Int32 ProcessTimeTicks;
   Int32 SetupTimeTicks;
   Int32 SetUpFor;
@@ -46,6 +47,7 @@ component Machine {
   Boolean InRun;
   Int32 RunElapsedTicks;
   Int32 RunLengthTicks;
+  Int32 RunAdvancedOnTick;
   Boolean Blocked;
   MachineActivity Activity;
   Int32 TicksInRun;
@@ -70,4 +72,5 @@ component Worker {
   Int32 DashTicksLeft;
   Int32 DashCooldownTicksLeft;
   Boolean IsSettingUp;
+  Boolean IsWorkingParts;
 }

@@ -10,9 +10,14 @@ namespace Quantum {
     public FPVector2 Size;
     public FPVector2 Front;
     public int PartType;
-    public FP ProcessSeconds;
-    public FP SetupSeconds;
+    public bool HandOperated;
+    public FP[] ProcessSecondsByWorkerCount = Array.Empty<FP>();
+    public FP[] SetupSecondsByWorkerCount = Array.Empty<FP>();
     public AssetRef<EntityView> View;
+
+    public FP ProcessSecondsFor(int workerCount) => ByWorkerCount.Pick(ProcessSecondsByWorkerCount, workerCount, FP._0);
+
+    public FP SetupSecondsFor(int workerCount) => ByWorkerCount.Pick(SetupSecondsByWorkerCount, workerCount, FP._0);
   }
 
   public partial class FloorConfig : AssetObject {

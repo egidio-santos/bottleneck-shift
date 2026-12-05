@@ -37,7 +37,7 @@ namespace Quantum {
     }
 
     static MachineActivity ActivityThisTick(Frame f, Machine* machine) {
-      if (machine->InRun) {
+      if (machine->IsProcessingOnTick(f.Number)) {
         return MachineActivity.Run;
       }
       if (machine->Blocked) {

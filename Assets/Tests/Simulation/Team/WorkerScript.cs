@@ -12,6 +12,7 @@ namespace BottleneckShift.Simulation.Tests {
     Carrying,
     Releasing,
     SettingUp,
+    WorkingParts,
     Handling,
     WastedTrip,
   }
@@ -19,7 +20,7 @@ namespace BottleneckShift.Simulation.Tests {
   public sealed unsafe class WorkerScript {
     const int ReplanTicks = 24;
     const int StuckWindowTicks = 16;
-    const float MaxWalkSeconds = 20f;
+    const float MaxWalkSeconds = 8f;
 
     public readonly int Player;
     public readonly int Seat;
@@ -268,14 +269,38 @@ namespace BottleneckShift.Simulation.Tests {
       }
     }
 
-    public IEnumerable<WorkerActivity> HoldUseWhile(System.Func<bool> condition, int maxTicks) {
+    public IEnumerable<WorkerActivity> HoldUse(System.Func<bool> stillNeeded, System.Func<WorkerActivity> label, int maxTicks) {
       SetMove(Vector2.zero);
-      SetButton(DriverButton.Use, true);
-      for (int i = 0; i < maxTicks && condition(); i++) {
-        yield return WorkerActivity.SettingUp;
+      if (Handicap.IsOn) {
+        foreach (var a in Pause(HoldReactionTicks(), WorkerActivity.Thinking)) yield return a;
+      }
+      var letGoAt = NextLetGo(0);
+      for (int i = 0; i < maxTicks && stillNeeded(); i++) {
+        if (i == letGoAt) {
+          SetButton(DriverButton.Use, false);
+          foreach (var a in Pause(ReactionTicks(), WorkerActivity.Waiting)) yield return a;
+          letGoAt = NextLetGo(i);
+        }
+        SetButton(DriverButton.Use, true);
+        yield return label();
+      }
+      if (Handicap.IsOn) {
+        var overrun = HumanHandicap.Ticks(HumanHandicap.Between(Random, 0f, Handicap.HoldOverrunSecondsMax));
+        for (int i = 0; i < overrun; i++) {
+          yield return WorkerActivity.Waiting;
+        }
       }
       SetButton(DriverButton.Use, false);
       yield return WorkerActivity.Handling;
+    }
+
+    int HoldReactionTicks() => HumanHandicap.Ticks(HumanHandicap.Between(Random, Handicap.HoldReactionSecondsMin, Handicap.HoldReactionSecondsMax));
+
+    int NextLetGo(int now) {
+      if (!Handicap.IsOn || Random.NextDouble() >= Handicap.LetGoEarlyChance) {
+        return -1;
+      }
+      return now + 8 + Random.Next(ShiftDriver.TicksPerSecond);
     }
 
     public Vector2 FreeSlotOf(StationInfo station) {

@@ -6,14 +6,15 @@ namespace BottleneckShift.Simulation.Tests {
     const int HandicapSeed = 1;
 
     [Test]
-    public void PacedTeam_ReachesTheTarget_EveryMachineBusyMissesItByAWideMargin([Values(1, 2, 3, 4)] int workers) {
+    public void PacedTeam_BeatsTheTargetBy15Percent_EveryMachineBusyMissesItBy30Percent([Values(1, 2, 3, 4)] int workers) {
       var paced = TeamShift.Play(workers, TeamPolicy.Paced, HumanHandicap.Human(HandicapSeed));
       var busy = TeamShift.Play(workers, TeamPolicy.EveryMachineBusy, HumanHandicap.Human(HandicapSeed));
-      var report = paced.TableRow + "\n" + busy.TableRow;
+      var report = ShiftMeasurement.AcceptanceHeader + "\n" + paced.AcceptanceRow + "\n" + busy.AcceptanceRow;
 
-      Assert.That(paced.ReachedTarget, "paced misses the target\n" + report);
-      Assert.That(!busy.ReachedTarget, "every Machine busy reaches the target\n" + report);
-      Assert.That(paced.NetProfitCents - busy.NetProfitCents >= paced.ProfitTargetCents / 2, "paced wins by less than half the target\n" + report);
+      Assert.That(paced.NetAgainstTarget, Is.AtLeast(0.15f), "paced beats the target by less than 15 %\n" + report);
+      Assert.That(busy.NetAgainstTarget, Is.AtMost(-0.3f), "every Machine busy misses the target by less than 30 %\n" + report);
+      Assert.That(paced.Tally.OrdersCompletedLate + paced.Tally.OrdersCancelled, Is.AtMost(2), "paced is late on more than 2 Orders\n" + report);
+      Assert.That(paced.OvenBusiestMachine, "the Oven is not the busiest Machine in paced play\n" + report);
     }
 
     [Test]

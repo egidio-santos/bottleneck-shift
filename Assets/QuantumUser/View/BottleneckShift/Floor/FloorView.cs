@@ -31,6 +31,7 @@ namespace BottleneckShift.View {
     readonly HashSet<EntityRef> _seen = new HashSet<EntityRef>();
     readonly List<EntityRef> _stale = new List<EntityRef>();
     readonly Dictionary<int, string> _machineNames = new Dictionary<int, string>();
+    readonly Dictionary<EntityRef, string> _workVerbs = new Dictionary<EntityRef, string>();
     readonly Dictionary<int, StationVisual> _machineByIndex = new Dictionary<int, StationVisual>();
     readonly List<StationVisual> _panelOrder = new List<StationVisual>();
     readonly float[] _panelX = new float[8];
@@ -53,6 +54,7 @@ namespace BottleneckShift.View {
       _panelValues = new[] {
         text["machine.state.empty"], text["machine.state.ready"], text["machine.state.wrongStep"], text["machine.state.needsSetup"],
         text.Format("machine.state.setup", 100), text.Format("machine.state.run", 6, 6), text["machine.state.blocked"],
+        text.Format("machine.state.work", 6, 6), text.Format("machine.state.paused", 6, 6), text.Format("machine.processByHand", "0.7"),
         text.Format("machine.setFor", text.PartType("Flange")), text.Format("machine.setFor", text.PartType("Bracket")),
       };
     }
@@ -115,6 +117,7 @@ namespace BottleneckShift.View {
           var center = Look.Flat(f.Get<Transform2D>(pair.Entity).Position);
           visual = new StationVisual(_root, _ui, _text, f, pair.Entity, pair.Component, center, spec, _sounds, _panelValues);
           _stations.Add(pair.Entity, visual);
+          _workVerbs[pair.Entity] = _text.TryGet("prompt.use.WorkParts." + spec.Name, out var verb) ? verb : null;
         }
         if (f.TryGet<Machine>(pair.Entity, out var machine)) {
           _machineNames[machine.MachineIndex] = spec.Name;
@@ -269,7 +272,7 @@ namespace BottleneckShift.View {
           _sounds.PlayAt(Sound.Dash, position.x);
         }
         parts.Dashing = dashing;
-        parts.Visual.Update(position, Look.Flat(worker.Facing), dashing, worker.Tote != EntityRef.None, worker.IsSettingUp, deltaTime);
+        parts.Visual.Update(position, Look.Flat(worker.Facing), dashing, worker.Tote != EntityRef.None, worker.IsSettingUp, worker.IsWorkingParts, deltaTime);
         ShowTarget(f, floor, parts.Visual.TargetFrame, worker, running);
         ShowNextStop(f, shift, parts, worker, running, time, deltaTime);
         FillCard(f, pair.Entity, parts, worker);
@@ -292,7 +295,8 @@ namespace BottleneckShift.View {
       }
       var carry = WorkerActions.PreviewCarry(f, entity);
       var use = WorkerActions.PreviewUse(f, entity, pressed: true);
-      var count = _prompts.Build(carry, use, out var first, out var second);
+      var workVerb = _workVerbs.TryGetValue(worker.Target, out var verb) ? verb : null;
+      var count = _prompts.Build(carry, use, workVerb, out var first, out var second);
       parts.Card.Show(count, first, second, _prompts.CarryFace(seat.Kind), _prompts.UseFace(seat.Kind));
     }
 

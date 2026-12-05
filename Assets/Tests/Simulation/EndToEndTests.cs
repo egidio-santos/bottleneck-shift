@@ -12,11 +12,15 @@ namespace BottleneckShift.Simulation.Tests {
       using var driver = ShiftDriver.Create();
       driver.StartShift();
 
-      var parts = driver.OrderState(0).Quantity;
-      Assert.AreEqual(4, parts, "the first Order is 4 Flanges for every team size");
+      var first = driver.OrderState(0);
+      Assert.AreEqual(OrderStatus.Open, first.Status, "the first Order is open when the Shift starts");
+      Assert.AreEqual(0, first.PartType, "the first Order is for Flanges");
+      var parts = first.Quantity;
+      var price = first.PricePerPartCents;
+      var rawCost = driver.Shift.PartTypes[0].RawMaterialCostCents;
       driver.ReleaseAt(0, "Flange rack", parts);
       var releasedAt = driver.ClockTicks;
-      Assert.AreEqual(4, driver.ToteState(driver.CarriedTote(0)).PartCount);
+      Assert.AreEqual(parts, driver.ToteState(driver.CarriedTote(0)).PartCount);
 
       driver.PutOnMachine(0, "Saw");
       Assert.IsFalse(driver.NeedsSetup("Saw"), "the Saw starts set up for Flanges");
@@ -39,41 +43,46 @@ namespace BottleneckShift.Simulation.Tests {
       var order = driver.OrderState(0);
       Assert.AreEqual(OrderStatus.Paid, order.Status);
       Assert.IsFalse(order.PaidLate, $"paid at {order.ClosedTick / Tps} s, due at {order.DueTick / Tps} s");
-      Assert.AreEqual(4 * 5000, order.PaidCents);
+      Assert.That(order.ClosedTick <= 25 * Tps, $"the first payment comes by 25 s, came at {order.ClosedTick / Tps} s");
+      Assert.AreEqual(parts * price, order.PaidCents);
       Assert.AreEqual(1, driver.OrdersPaid.Count);
 
       var money = driver.Money;
-      Assert.AreEqual(20000, money.SalesCents);
-      Assert.AreEqual(4000, money.RawMaterialReleasedCents);
-      Assert.AreEqual(4000, money.RawMaterialSoldCents);
-      Assert.AreEqual(16000, money.ThroughputCents);
+      var throughput = parts * (price - rawCost);
+      Assert.AreEqual(parts * price, money.SalesCents);
+      Assert.AreEqual(parts * rawCost, money.RawMaterialReleasedCents);
+      Assert.AreEqual(parts * rawCost, money.RawMaterialSoldCents);
+      Assert.AreEqual(throughput, money.ThroughputCents);
       Assert.AreEqual(0, money.WriteOffCents);
-      Assert.That(money.InventoryPartTicks <= 4L * (soldAt - releasedAt + 4 * Tps));
-      Assert.That(money.InventoryPartTicks >= 4L * (soldAt - releasedAt));
+      Assert.That(money.InventoryPartTicks <= (long)parts * (soldAt - releasedAt + 4 * Tps));
+      Assert.That(money.InventoryPartTicks >= (long)parts * (soldAt - releasedAt));
 
       driver.RunToEnd();
 
       money = driver.Money;
-      Assert.AreEqual(300L * Tps, money.PowerTicks);
-      Assert.AreEqual(3000, money.WageCents);
-      Assert.AreEqual(3000, money.PowerCents);
-      Assert.AreEqual(money.InventoryPartTicks * 300 / TicksPerMinute, money.CarryingCostCents);
-      Assert.AreEqual(6000 + money.CarryingCostCents, money.OperatingExpenseCents);
+      var shiftTicks = (long)driver.Frame.Global->ShiftLengthTicks;
+      Assert.AreEqual(shiftTicks, money.PowerTicks);
+      Assert.AreEqual(shiftTicks * driver.Shift.WageCentsPerWorkerMinute / TicksPerMinute, money.WageCents);
+      Assert.AreEqual(shiftTicks * driver.Shift.PowerCentsPerMinute / TicksPerMinute, money.PowerCents);
+      Assert.AreEqual(money.InventoryPartTicks * driver.Shift.CarryingCostCentsPerPartMinute / TicksPerMinute, money.CarryingCostCents);
+      Assert.AreEqual(money.WageCents + money.PowerCents + money.CarryingCostCents, money.OperatingExpenseCents);
       Assert.AreEqual(0, money.WriteOffCents);
-      Assert.AreEqual(16000 - money.OperatingExpenseCents, money.NetProfitCents);
+      Assert.AreEqual(throughput - money.OperatingExpenseCents, money.NetProfitCents);
 
       var tally = driver.Tally;
-      Assert.AreEqual(4, tally.PartsReleased);
-      Assert.AreEqual(4, tally.PartsShipped);
-      Assert.AreEqual(4, tally.PartsSold);
+      Assert.AreEqual(parts, tally.PartsReleased);
+      Assert.AreEqual(parts, tally.PartsShipped);
+      Assert.AreEqual(parts, tally.PartsSold);
       Assert.AreEqual(0, tally.PartsInTotes);
       Assert.AreEqual(1, tally.OrdersCompleted);
       Assert.AreEqual(0, tally.OrdersCompletedLate);
 
       var oven = driver.MachineState("Oven");
-      Assert.AreEqual(4 * 5 * Tps, oven.TicksInRun);
+      Assert.AreEqual(parts * oven.ProcessTimeTicks, oven.TicksInRun);
       Assert.AreEqual(0, oven.TicksInSetup);
-      Assert.AreEqual(300L * Tps, oven.TicksInRun + oven.TicksInSetup + oven.TicksBlocked + oven.TicksIdle);
+      Assert.AreEqual(shiftTicks, oven.TicksInRun + oven.TicksInSetup + oven.TicksBlocked + oven.TicksIdle);
+      var saw = driver.MachineState("Saw");
+      Assert.AreEqual(parts * saw.ProcessTimeTicks, saw.TicksInRun, "the Saw ran only while it was worked by hand");
       Assert.AreEqual(ShiftPhase.Ended, driver.Phase);
     }
   }

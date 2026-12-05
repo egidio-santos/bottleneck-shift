@@ -60,7 +60,7 @@ namespace BottleneckShift.View {
 
     public ButtonFace UseFace(SeatKind kind) => _faces[(int)kind, 1];
 
-    public int Build(CarryPreview carry, UsePreview use, out PromptLine first, out PromptLine second) {
+    public int Build(CarryPreview carry, UsePreview use, string workVerb, out PromptLine first, out PromptLine second) {
       first = default;
       second = default;
       if (carry.Refusal.HasValue && use.Refusal.HasValue && carry.Refusal.Value == use.Refusal.Value) {
@@ -76,10 +76,15 @@ namespace BottleneckShift.View {
       if (use.Refusal.HasValue) {
         Put(ref count, ref first, ref second, PromptLine.Refusal(SeatAction.Use, true, _refusals[(int)use.Refusal.Value]));
       } else if (use.Action != UseAction.Nothing) {
-        Put(ref count, ref first, ref second, PromptLine.Action(SeatAction.Use, _use[(int)use.Action], use.Action == UseAction.SetUp));
+        Put(ref count, ref first, ref second, PromptLine.Action(SeatAction.Use, UseWord(use.Action, workVerb), IsHeld(use.Action)));
       }
       return count;
     }
+
+    string UseWord(UseAction action, string workVerb) => action == UseAction.WorkParts && workVerb != null ? workVerb : _use[(int)action];
+
+    static bool IsHeld(UseAction action) => action == UseAction.SetUp || action == UseAction.WorkParts;
+
 
     static void Put(ref int count, ref PromptLine first, ref PromptLine second, PromptLine line) {
       if (count == 0) {

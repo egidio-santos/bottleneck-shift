@@ -30,14 +30,14 @@ namespace BottleneckShift.View {
     public void Show(MachineMood mood, float time) {
       var blinkOn = StationVisual.Blink(time, SlowBlinkPerSecond);
       var pulse = StationVisual.Wave(time, PulsePerSecond);
-      var animated = mood == MachineMood.Ready || mood == MachineMood.NeedsSetup || mood == MachineMood.Blocked;
+      var animated = mood == MachineMood.Ready || mood == MachineMood.Paused || mood == MachineMood.NeedsSetup || mood == MachineMood.Blocked;
       var phase = mood == MachineMood.Blocked ? Mathf.RoundToInt(pulse * 12f) : blinkOn ? 1 : 0;
       if (mood == _shown && (!animated || phase == _phase)) {
         return;
       }
       _shown = mood;
       _phase = phase;
-      Set(_green, Look.LampGreen, mood == MachineMood.Running ? 1f : mood == MachineMood.Ready && blinkOn ? 1f : 0f);
+      Set(_green, Look.LampGreen, mood == MachineMood.Running ? 1f : (mood == MachineMood.Ready || mood == MachineMood.Paused) && blinkOn ? 1f : 0f);
       Set(_amber, Look.LampAmber, mood == MachineMood.SettingUp ? 1f : mood == MachineMood.NeedsSetup && blinkOn ? 1f : 0f);
       Set(_red, Look.LampRed, mood == MachineMood.Blocked ? 0.35f + 0.65f * phase / 12f : mood == MachineMood.WrongParts ? 0.7f : 0f);
     }

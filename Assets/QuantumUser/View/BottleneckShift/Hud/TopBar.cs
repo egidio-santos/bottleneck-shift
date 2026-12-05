@@ -23,6 +23,7 @@ namespace BottleneckShift.View {
     long _eurosShown = long.MinValue;
     bool _reachedShown;
     bool _targetShown;
+    long _targetCentsShown;
     long _heldCents;
     float _countingCents;
     float _cashFlash;
@@ -103,9 +104,10 @@ namespace BottleneckShift.View {
       _cash.rectTransform.localScale = Vector3.one * (1f + _cashPunch.Update(deltaTime) * 0.25f);
 
       var reached = g.ProfitTargetReached && g.Phase != ShiftPhase.Lobby;
-      if (!_targetShown || reached != _reachedShown) {
+      if (!_targetShown || reached != _reachedShown || g.ProfitTargetCents != _targetCentsShown) {
         _targetShown = true;
         _reachedShown = reached;
+        _targetCentsShown = g.ProfitTargetCents;
         _target.text = _text.Format(reached ? "hud.targetReached" : "hud.target", _text.Euros(g.ProfitTargetCents));
         _target.color = reached ? Look.Good : Look.Text;
       }

@@ -278,7 +278,18 @@ namespace BottleneckShift.Simulation.Tests {
       return machine.Tote != EntityRef.None && Frame.Get<Tote>(machine.Tote).PartType != machine.SetUpFor;
     }
 
+    public void WorkByHand(int player, string machineName, int maxTicks = 60 * TicksPerSecond) {
+      SetButton(player, DriverButton.Use, true);
+      WaitUntil(() => MachineState(machineName).Blocked, maxTicks, $"{machineName} finishes its Run by hand");
+      SetButton(player, DriverButton.Use, false);
+      Step();
+    }
+
     public void SetUpAndRun(int player, string machineName) {
+      if (MachineState(machineName).HandOperated) {
+        WorkByHand(player, machineName);
+        return;
+      }
       if (NeedsSetup(machineName)) {
         SetUp(player, machineName);
       }

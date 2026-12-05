@@ -85,9 +85,18 @@ namespace BottleneckShift.Simulation.Tests {
       AssertDoes(UseAction.Nothing, Use(driver, pressed: false));
     }
 
+    static ShiftDriver ToteOnOven(int parts) {
+      var driver = ShiftDriver.Create();
+      driver.StartShift();
+      driver.ReleaseAt(0, "Flange rack", parts);
+      driver.CarryThroughRoute(0, "Saw", "Mill");
+      driver.PutOnMachine(0, "Oven");
+      return driver;
+    }
+
     [Test]
-    public void LoadedMachine_SetForThisPartType_UseStartsTheRun() {
-      using var driver = ToteOnSaw(2);
+    public void LoadedOven_SetForThisPartType_UsePressStartsTheRun_HoldingDoesNothing() {
+      using var driver = ToteOnOven(2);
 
       AssertDoes(UseAction.StartRun, Use(driver));
       AssertDoes(UseAction.Nothing, Use(driver, pressed: false));
@@ -95,14 +104,44 @@ namespace BottleneckShift.Simulation.Tests {
     }
 
     [Test]
-    public void LoadedMachine_SetForTheOtherPartType_UseSetsUpWhilePressedOrHeld() {
+    public void LoadedHandOperatedMachine_SetForThisPartType_UseWorksThePartsWhilePressedOrHeld() {
+      using var driver = ToteOnSaw(2);
+
+      AssertDoes(UseAction.WorkParts, Use(driver));
+      AssertDoes(UseAction.WorkParts, Use(driver, pressed: false));
+      AssertDoes(CarryAction.TakeToteOffMachine, Carry(driver));
+    }
+
+    [Test]
+    public void LoadedMachine_SetForTheOtherPartType_UseSetsUpWhilePressedOrHeld_ThenWorksTheParts() {
       using var driver = ToteOnSaw(2, partType: 1);
 
       AssertDoes(UseAction.SetUp, Use(driver));
       AssertDoes(UseAction.SetUp, Use(driver, pressed: false));
 
       driver.SetUp(0, "Saw");
-      AssertDoes(UseAction.StartRun, Use(driver));
+      AssertDoes(UseAction.WorkParts, Use(driver, pressed: false));
+    }
+
+    [Test]
+    public void PausedHandRun_CarryIsRefusedAndUseKeepsWorking() {
+      using var driver = ToteOnSaw(3);
+      driver.Hold(0, DriverButton.Use, 5);
+
+      Assert.AreEqual(RefusalReason.RunNotFinished, Carry(driver).Refusal);
+      AssertDoes(UseAction.WorkParts, Use(driver));
+      AssertDoes(UseAction.WorkParts, Use(driver, pressed: false));
+    }
+
+    [Test]
+    public void BlockedMachine_CarryingAToteForThisStep_CarrySwapsTheTotes() {
+      using var driver = ToteOnSaw(1);
+      driver.WorkByHand(0, "Saw");
+      driver.ReleaseAt(0, "Flange rack", 2);
+      driver.WalkTo(0, "Saw");
+
+      AssertDoes(CarryAction.SwapTotes, Carry(driver));
+      Assert.AreEqual(RefusalReason.MachineBlocked, Use(driver).Refusal);
     }
 
     [Test]
@@ -117,8 +156,8 @@ namespace BottleneckShift.Simulation.Tests {
     }
 
     [Test]
-    public void MachineInRun_RefusesBothButtons() {
-      using var driver = ToteOnSaw(2);
+    public void OvenInRun_RefusesBothButtons() {
+      using var driver = ToteOnOven(2);
       driver.Press(0, DriverButton.Use);
 
       Assert.AreEqual(RefusalReason.MachineInRun, Carry(driver).Refusal);
@@ -128,8 +167,7 @@ namespace BottleneckShift.Simulation.Tests {
     [Test]
     public void BlockedMachine_CarryTakesTheToteAndUseIsRefused() {
       using var driver = ToteOnSaw(1);
-      driver.Press(0, DriverButton.Use);
-      driver.WaitUntil(() => driver.MachineState("Saw").Blocked, 3 * ShiftDriver.TicksPerSecond, "the Run finishes");
+      driver.WorkByHand(0, "Saw");
 
       AssertDoes(CarryAction.TakeToteOffMachine, Carry(driver));
       Assert.AreEqual(RefusalReason.MachineBlocked, Use(driver).Refusal);
@@ -164,7 +202,10 @@ namespace BottleneckShift.Simulation.Tests {
 
     [Test]
     public void Preview_AgreesWithWhatThePressDoes_OverRandomPlay() {
-      using var driver = ShiftDriver.Create(2, (shift, floor, worker) => shift.ShiftLengthSeconds = 3600);
+      using var driver = ShiftDriver.Create(2, (shift, floor, worker) => {
+        shift.ShiftLengthSeconds = 3600;
+        floor.Stations[System.Array.FindIndex(floor.Stations, s => s.Name == "Oven")].ProcessSecondsByWorkerCount = new FP[] { 5 };
+      });
       driver.StartShift();
       var random = new Random(7);
       var stations = new[] { "Flange rack", "Bracket rack", "Saw", "Mill", "Oven", "Shipping dock" };
@@ -184,8 +225,10 @@ namespace BottleneckShift.Simulation.Tests {
           var preview = Use(driver, player);
           useSeen.Add(preview.Refusal?.ToString() ?? preview.Action.ToString());
           CheckUse(driver, player, preview);
-          if (preview.Action == UseAction.SetUp && random.Next(2) == 0) {
-            driver.Hold(player, DriverButton.Use, driver.Frame.Get<Machine>(driver.WorkerState(player).Target).SetupTimeTicks);
+          if ((preview.Action == UseAction.SetUp || preview.Action == UseAction.WorkParts) && random.Next(2) == 0) {
+            var machine = driver.Frame.Get<Machine>(driver.WorkerState(player).Target);
+            var untilDone = machine.SetupTimeTicks + machine.RunLengthTicks + machine.ProcessTimeTicks * 6;
+            driver.Hold(player, DriverButton.Use, random.Next(3) == 0 ? random.Next(1, untilDone) : untilDone);
           }
         } else {
           var preview = Carry(driver, player);
@@ -194,11 +237,11 @@ namespace BottleneckShift.Simulation.Tests {
         }
       }
 
-      foreach (var expected in new[] { "PickUpTote", "TakeToteOffMachine", "SetToteOnMachine", "Ship", "SetDown", "Nothing", "MachineInRun",
-                 "PartsUnfinished", "NoRoomToSetDown" }) {
+      foreach (var expected in new[] { "PickUpTote", "TakeToteOffMachine", "SetToteOnMachine", "SwapTotes", "Ship", "SetDown", "Nothing", "MachineInRun",
+                 "RunNotFinished", "PartsUnfinished", "NoRoomToSetDown" }) {
         Assert.IsTrue(carrySeen.Contains(expected), $"random play covered Carry outcome {expected}");
       }
-      foreach (var expected in new[] { "AddPart", "SetUp", "StartRun", "Nothing", "ToteAtLimit", "OtherPartType", "PartsNotRaw", "NotAtThisStep",
+      foreach (var expected in new[] { "AddPart", "SetUp", "StartRun", "WorkParts", "Nothing", "ToteAtLimit", "OtherPartType", "PartsNotRaw", "NotAtThisStep",
                  "MachineInRun", "MachineBlocked", "NoToteOnMachine" }) {
         Assert.IsTrue(useSeen.Contains(expected), $"random play covered Use outcome {expected}");
       }
@@ -322,6 +365,11 @@ namespace BottleneckShift.Simulation.Tests {
           Assert.AreEqual(EntityRef.None, after.Tote, what);
           Assert.AreEqual(TotePlace.Floor, driver.ToteState(before.Tote).Place, what);
           break;
+        case CarryAction.SwapTotes:
+          Assert.AreEqual(machineToteBefore, after.Tote, what);
+          Assert.AreEqual(before.Tote, driver.Frame.Get<Machine>(before.Target).Tote, what);
+          Assert.IsFalse(driver.Frame.Get<Machine>(before.Target).Blocked, what);
+          break;
       }
       driver.Step();
     }
@@ -368,6 +416,11 @@ namespace BottleneckShift.Simulation.Tests {
           break;
         case UseAction.StartRun:
           Assert.IsTrue(driver.Frame.Get<Machine>(before.Target).InRun, what);
+          break;
+        case UseAction.WorkParts:
+          var worked = driver.Frame.Get<Machine>(before.Target);
+          Assert.IsTrue(worked.Blocked || worked.RunElapsedTicks == (machineBefore.InRun ? machineBefore.RunElapsedTicks : 0) + 1, what);
+          Assert.IsTrue(after.IsWorkingParts, what);
           break;
       }
       driver.Step();

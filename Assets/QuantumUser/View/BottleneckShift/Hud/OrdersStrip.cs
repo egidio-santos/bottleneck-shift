@@ -105,7 +105,7 @@ namespace BottleneckShift.View {
       _open.Sort(ArrivalOrder);
       _upcoming.Sort(ArrivalOrder);
 
-      var keptForUpcoming = _upcoming.Count > 0 ? 1 : 0;
+      var keptForUpcoming = _upcoming.Count > 0 && _open.Count < CardCount ? 1 : 0;
       var shown = 0;
       for (int i = 0; i < _open.Count && shown < CardCount - keptForUpcoming; i++) {
         ShowOpen(_cards[shown++], _open[i], clock, f.UpdateRate, shift, time, deltaTime);

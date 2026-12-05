@@ -24,7 +24,7 @@ namespace Quantum {
       WorkerRoster.MarkJoined(f, player, true);
       if (f.Global->Phase == ShiftPhase.Lobby && WorkerRoster.Find(f, player) == EntityRef.None) {
         WorkerRoster.AddWorker(f, player);
-        OrderBook.ScaleToWorkerCount(f, WorkerRoster.Count(f));
+        WorkerCountScaling.Apply(f, WorkerRoster.Count(f));
       }
     }
 
@@ -36,14 +36,14 @@ namespace Quantum {
       var worker = WorkerRoster.Find(f, player);
       if (worker != EntityRef.None) {
         WorkerRoster.RemoveWorker(f, worker);
-        OrderBook.ScaleToWorkerCount(f, WorkerRoster.Count(f));
+        WorkerCountScaling.Apply(f, WorkerRoster.Count(f));
       }
     }
 
     static void StartShift(Frame f) {
       var workers = WorkerRoster.Count(f);
       f.Global->WorkersAtStart = workers;
-      OrderBook.ScaleToWorkerCount(f, workers);
+      WorkerCountScaling.Apply(f, workers);
       f.Global->Phase = ShiftPhase.Running;
       f.Events.ShiftPhaseChanged(ShiftPhase.Running);
     }

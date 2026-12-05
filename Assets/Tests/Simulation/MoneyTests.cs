@@ -29,7 +29,7 @@ namespace BottleneckShift.Simulation.Tests {
 
       driver.RunToEnd();
 
-      var partTicks = 300L * Tps - releasedAt + 2;
+      var partTicks = (long)driver.Frame.Global->ShiftLengthTicks - releasedAt + 2;
       Assert.AreEqual(partTicks, driver.Money.InventoryPartTicks);
       Assert.AreEqual(partTicks * 300 / TicksPerMinute, driver.Money.CarryingCostCents);
     }
@@ -41,12 +41,15 @@ namespace BottleneckShift.Simulation.Tests {
 
       driver.RunToEnd();
 
-      Assert.AreEqual(2L * 300 * Tps, driver.Money.WorkerTicks);
-      Assert.AreEqual(2 * 3000, driver.Money.WageCents, "2 Workers at 600 cents per minute for 5 minutes");
-      Assert.AreEqual(3000, driver.Money.PowerCents);
+      long shiftTicks = driver.Frame.Global->ShiftLengthTicks;
+      var wagePerWorker = shiftTicks * 600 / TicksPerMinute;
+      var power = shiftTicks * 600 / TicksPerMinute;
+      Assert.AreEqual(2L * shiftTicks, driver.Money.WorkerTicks);
+      Assert.AreEqual(2 * wagePerWorker, driver.Money.WageCents, "2 Workers at 600 cents per minute");
+      Assert.AreEqual(power, driver.Money.PowerCents);
       Assert.AreEqual(0, driver.Money.CarryingCostCents);
-      Assert.AreEqual(9000, driver.Money.OperatingExpenseCents);
-      Assert.AreEqual(-9000, driver.Money.NetProfitCents);
+      Assert.AreEqual(2 * wagePerWorker + power, driver.Money.OperatingExpenseCents);
+      Assert.AreEqual(-(2 * wagePerWorker + power), driver.Money.NetProfitCents);
     }
 
     [Test]
@@ -97,7 +100,7 @@ namespace BottleneckShift.Simulation.Tests {
     public void ProfitTarget_IsReachedWhenNetProfitMeetsIt() {
       using var driver = ShiftDriver.Create(configure: (shift, floor, worker) => {
         shift.ShiftLengthSeconds = 10;
-        shift.ProfitTargetCents = -2000;
+        shift.ProfitTargetCentsByWorkerCount = new[] { -2000L };
       });
       driver.StartShift();
 

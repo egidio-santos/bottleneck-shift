@@ -5,6 +5,7 @@ namespace Quantum {
       if (phase == ShiftPhase.Ended) {
         foreach (var pair in f.Unsafe.GetComponentBlockIterator<Worker>()) {
           pair.Component->IsSettingUp = false;
+          pair.Component->IsWorkingParts = false;
         }
         return;
       }
@@ -21,6 +22,7 @@ namespace Quantum {
         var entity = workers[i];
         var worker = f.Unsafe.GetPointer<Worker>(entity);
         worker->IsSettingUp = false;
+        worker->IsWorkingParts = false;
         worker->Target = InteractionTargeting.Find(f, f.Get<Transform2D>(entity).Position, worker->Facing);
         if (phase != ShiftPhase.Running) {
           continue;
@@ -58,7 +60,22 @@ namespace Quantum {
         case CarryAction.SetDown:
           SetDownInFront(f, workerEntity);
           break;
+        case CarryAction.SwapTotes:
+          SwapOnMachine(f, workerEntity, worker->Target);
+          break;
       }
+    }
+
+    static void SwapOnMachine(Frame f, EntityRef workerEntity, EntityRef machineEntity) {
+      var worker = f.Unsafe.GetPointer<Worker>(workerEntity);
+      var machine = f.Unsafe.GetPointer<Machine>(machineEntity);
+      var finished = machine->Tote;
+      var brought = worker->Tote;
+      machine->Tote = brought;
+      machine->Blocked = false;
+      ToteRules.Place(f, brought, TotePlace.OnMachine, machineEntity);
+      ToteRules.Place(f, finished, TotePlace.Carried, workerEntity);
+      worker->Tote = finished;
     }
 
     static void PickUpFromFloor(Frame f, EntityRef workerEntity, EntityRef tote) {
@@ -118,7 +135,11 @@ namespace Quantum {
           AdvanceSetup(f, workerEntity, f.Unsafe.GetPointer<Machine>(target));
           break;
         case UseAction.StartRun:
-          StartRun(f, f.Unsafe.GetPointer<Machine>(target));
+          MachineRuns.Start(f, f.Unsafe.GetPointer<Machine>(target));
+          break;
+        case UseAction.WorkParts:
+          f.Unsafe.GetPointer<Worker>(workerEntity)->IsWorkingParts = true;
+          MachineRuns.WorkByHand(f, f.Unsafe.GetPointer<Machine>(target));
           break;
       }
     }
@@ -132,13 +153,6 @@ namespace Quantum {
       }
       f.Unsafe.GetPointer<Tote>(worker->Tote)->PartCount += 1;
       Ledger.PayRelease(f, partType);
-    }
-
-    static void StartRun(Frame f, Machine* machine) {
-      var tote = f.Unsafe.GetPointer<Tote>(machine->Tote);
-      machine->InRun = true;
-      machine->RunElapsedTicks = 0;
-      machine->RunLengthTicks = tote->PartCount * machine->ProcessTimeTicks;
     }
 
     static void AdvanceSetup(Frame f, EntityRef workerEntity, Machine* machine) {

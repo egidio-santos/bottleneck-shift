@@ -5,6 +5,21 @@ namespace BottleneckShift.Simulation.Tests {
   using Assert = NUnit.Framework.Assert;
 
   public unsafe class ShiftPhaseTests {
+    static void AssertScheduleIsFor(ShiftDriver driver, int workers) {
+      var expected = 0;
+      for (int i = 0; i < driver.Shift.OrderSchedule.Length; i++) {
+        var spec = driver.Shift.OrderSchedule[i];
+        if (!spec.IsInScheduleFor(workers)) {
+          continue;
+        }
+        expected++;
+        var order = driver.OrderState(i);
+        Assert.AreEqual(spec.QuantityFor(workers), order.Quantity, $"Order {i} for {workers} Workers");
+        Assert.AreEqual(ShiftAssets.ToTicks(driver.Frame, spec.ArrivalSeconds), order.ArrivalTick, $"Order {i} arrival");
+      }
+      Assert.AreEqual(expected, driver.Frame.ComponentCount<Order>(), $"Orders in the schedule for {workers} Workers");
+    }
+
     [Test]
     public void Lobby_FloorIsBuiltFromConfig() {
       using var driver = ShiftDriver.Create();
@@ -16,23 +31,39 @@ namespace BottleneckShift.Simulation.Tests {
       Assert.AreEqual(3, f.ComponentCount<Machine>());
       Assert.AreEqual(1, f.ComponentCount<Dock>());
       Assert.AreEqual(4, f.ComponentCount<FloorEdge>());
-      Assert.AreEqual(driver.Shift.OrderSchedule.Length, f.ComponentCount<Order>());
+      AssertScheduleIsFor(driver, 1);
       Assert.AreEqual(driver.Station("Oven"), f.Global->Bottleneck);
       Assert.AreEqual(0, driver.MachineState("Saw").MachineIndex);
       Assert.AreEqual(2, driver.MachineState("Oven").MachineIndex);
       Assert.AreEqual(0, driver.MachineState("Oven").SetUpFor);
-      Assert.AreEqual(5 * ShiftDriver.TicksPerSecond, driver.MachineState("Oven").ProcessTimeTicks);
-      Assert.AreEqual(300 * ShiftDriver.TicksPerSecond, f.Global->ShiftLengthTicks);
+      Assert.AreEqual(ShiftAssets.ToTicks(f, driver.Shift.ShiftLengthSeconds), f.Global->ShiftLengthTicks);
     }
 
     [Test]
     public void Lobby_OrdersAreUpcomingWithArrivalTimes() {
       using var driver = ShiftDriver.Create();
 
-      var second = driver.OrderState(1);
-      Assert.AreEqual(OrderStatus.Upcoming, second.Status);
-      Assert.AreEqual(15 * ShiftDriver.TicksPerSecond, second.ArrivalTick);
-      Assert.AreEqual(5, second.Quantity, "the second Order asks one Worker for 5 Flanges");
+      AssertScheduleIsFor(driver, 1);
+      foreach (var pair in driver.Frame.GetComponentIterator<Order>()) {
+        Assert.AreEqual(OrderStatus.Upcoming, pair.Component.Status);
+      }
+    }
+
+    [Test]
+    public void Schedule_LeavesOutOrdersWithNoQuantityForTheTeamSize() {
+      void Configure(ShiftConfig shift, FloorConfig floor, WorkerConfig worker) {
+        shift.OrderSchedule = new[] {
+          new OrderSpec { PartType = 0, QuantityByWorkerCount = new[] { 2, 3 }, ArrivalSeconds = 0, DueSeconds = 50, PricePerPartCents = 6000 },
+          new OrderSpec { PartType = 1, QuantityByWorkerCount = new[] { 0, 4 }, ArrivalSeconds = 5, DueSeconds = 50, PricePerPartCents = 6000 },
+        };
+      }
+      using var solo = ShiftDriver.Create(1, Configure);
+      using var pair = ShiftDriver.Create(2, Configure);
+
+      Assert.AreEqual(1, solo.Frame.ComponentCount<Order>());
+      Assert.AreEqual(2, solo.OrderState(0).Quantity);
+      Assert.AreEqual(2, pair.Frame.ComponentCount<Order>());
+      Assert.AreEqual(4, pair.OrderState(1).Quantity);
     }
 
     [Test]
@@ -146,24 +177,23 @@ namespace BottleneckShift.Simulation.Tests {
     [Test]
     public void PlayerRemovedInLobby_LosesTheWorkerAndOrdersRescale() {
       using var driver = ShiftDriver.Create(players: 2);
-      Assert.AreEqual(6, driver.OrderState(1).Quantity);
+      AssertScheduleIsFor(driver, 2);
 
       driver.Emulator.RemovePlayer(1);
       driver.Step();
 
       Assert.AreEqual(1, driver.Frame.ComponentCount<Worker>());
-      Assert.AreEqual(5, driver.OrderState(1).Quantity);
+      AssertScheduleIsFor(driver, 1);
     }
 
     [Test]
-    public void OrderQuantities_ScaleWithWorkersAtStart() {
-      using var driver = ShiftDriver.Create(players: 4);
+    public void OrderSchedule_ScalesWithWorkersAtStart([Values(1, 2, 3, 4)] int players) {
+      using var driver = ShiftDriver.Create(players);
 
       driver.StartShift();
 
-      Assert.AreEqual(4, driver.Frame.Global->WorkersAtStart);
-      Assert.AreEqual(driver.Shift.OrderSchedule[2].QuantityFor(4), driver.OrderState(2).Quantity);
-      Assert.AreEqual(6, driver.OrderState(2).Quantity);
+      Assert.AreEqual(players, driver.Frame.Global->WorkersAtStart);
+      AssertScheduleIsFor(driver, players);
     }
   }
 }

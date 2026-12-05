@@ -7,14 +7,16 @@ namespace Quantum {
     TakeToteOffMachine,
     SetToteOnMachine,
     Ship,
-    SetDown
+    SetDown,
+    SwapTotes
   }
 
   public enum UseAction {
     Nothing,
     AddPart,
     SetUp,
-    StartRun
+    StartRun,
+    WorkParts
   }
 
   public readonly struct CarryPreview {
@@ -58,8 +60,13 @@ namespace Quantum {
       if (worker->Tote == EntityRef.None) {
         return PreviewPickUp(f, target);
       }
-      if (f.Unsafe.TryGetPointer<Machine>(target, out var machine) && machine->Tote == EntityRef.None) {
-        return CarryPreview.Does(CarryAction.SetToteOnMachine);
+      if (f.Unsafe.TryGetPointer<Machine>(target, out var machine)) {
+        if (machine->Tote == EntityRef.None) {
+          return CarryPreview.Does(CarryAction.SetToteOnMachine);
+        }
+        if (machine->Blocked && ToteRules.IsAtStepOf(ShiftAssets.Shift(f), f.Unsafe.GetPointer<Tote>(worker->Tote), machine->MachineIndex)) {
+          return CarryPreview.Does(CarryAction.SwapTotes);
+        }
       }
       if (f.Has<Dock>(target)) {
         return ToteRules.IsFinished(ShiftAssets.Shift(f), f.Unsafe.GetPointer<Tote>(worker->Tote))
@@ -75,7 +82,7 @@ namespace Quantum {
         return CarryPreview.Does(CarryAction.PickUpTote);
       }
       if (f.Unsafe.TryGetPointer<Machine>(target, out var machine) && machine->Tote != EntityRef.None) {
-        return machine->InRun ? CarryPreview.Refused(RefusalReason.MachineInRun) : CarryPreview.Does(CarryAction.TakeToteOffMachine);
+        return machine->InRun ? CarryPreview.Refused(InRunRefusal(machine)) : CarryPreview.Does(CarryAction.TakeToteOffMachine);
       }
       return CarryPreview.Nothing;
     }
@@ -120,17 +127,25 @@ namespace Quantum {
       if (refusal.HasValue) {
         return pressed ? UsePreview.Refused(refusal.Value) : UsePreview.Nothing;
       }
+      if (machine->HandOperated && machine->InRun) {
+        return UsePreview.Does(UseAction.WorkParts);
+      }
       if (machine->SetUpFor != f.Unsafe.GetPointer<Tote>(machine->Tote)->PartType) {
         return UsePreview.Does(UseAction.SetUp);
       }
+      if (machine->HandOperated) {
+        return UsePreview.Does(UseAction.WorkParts);
+      }
       return pressed ? UsePreview.Does(UseAction.StartRun) : UsePreview.Nothing;
     }
+
+    static RefusalReason InRunRefusal(Machine* machine) => machine->HandOperated ? RefusalReason.RunNotFinished : RefusalReason.MachineInRun;
 
     static RefusalReason? MachineRefusal(Frame f, Machine* machine) {
       if (machine->Tote == EntityRef.None) {
         return RefusalReason.NoToteOnMachine;
       }
-      if (machine->InRun) {
+      if (machine->InRun && !machine->HandOperated) {
         return RefusalReason.MachineInRun;
       }
       if (machine->Blocked) {

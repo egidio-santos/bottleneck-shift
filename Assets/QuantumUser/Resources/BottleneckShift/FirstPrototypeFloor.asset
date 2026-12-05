@@ -44,10 +44,9 @@ MonoBehaviour:
       Y:
         RawValue: 0
     PartType: 0
-    ProcessSeconds:
-      RawValue: 0
-    SetupSeconds:
-      RawValue: 0
+    HandOperated: 0
+    ProcessSecondsByWorkerCount: []
+    SetupSecondsByWorkerCount: []
     View:
       Id:
         Value: 0
@@ -69,10 +68,9 @@ MonoBehaviour:
       Y:
         RawValue: 0
     PartType: 1
-    ProcessSeconds:
-      RawValue: 0
-    SetupSeconds:
-      RawValue: 0
+    HandOperated: 0
+    ProcessSecondsByWorkerCount: []
+    SetupSecondsByWorkerCount: []
     View:
       Id:
         Value: 0
@@ -94,10 +92,11 @@ MonoBehaviour:
       Y:
         RawValue: -65536
     PartType: 0
-    ProcessSeconds:
-      RawValue: 131072
-    SetupSeconds:
-      RawValue: 262144
+    HandOperated: 1
+    ProcessSecondsByWorkerCount:
+    - RawValue: 32768
+    SetupSecondsByWorkerCount:
+    - RawValue: 65536
     View:
       Id:
         Value: 0
@@ -119,10 +118,11 @@ MonoBehaviour:
       Y:
         RawValue: -65536
     PartType: 0
-    ProcessSeconds:
-      RawValue: 196608
-    SetupSeconds:
-      RawValue: 262144
+    HandOperated: 1
+    ProcessSecondsByWorkerCount:
+    - RawValue: 45875
+    SetupSecondsByWorkerCount:
+    - RawValue: 65536
     View:
       Id:
         Value: 0
@@ -144,10 +144,14 @@ MonoBehaviour:
       Y:
         RawValue: -65536
     PartType: 0
-    ProcessSeconds:
-      RawValue: 327680
-    SetupSeconds:
-      RawValue: 655360
+    HandOperated: 0
+    ProcessSecondsByWorkerCount:
+    - RawValue: 340787
+    - RawValue: 190054
+    - RawValue: 150733
+    - RawValue: 131072
+    SetupSecondsByWorkerCount:
+    - RawValue: 65536
     View:
       Id:
         Value: 0
@@ -169,10 +173,9 @@ MonoBehaviour:
       Y:
         RawValue: 0
     PartType: 0
-    ProcessSeconds:
-      RawValue: 0
-    SetupSeconds:
-      RawValue: 0
+    HandOperated: 0
+    ProcessSecondsByWorkerCount: []
+    SetupSecondsByWorkerCount: []
     View:
       Id:
         Value: 0

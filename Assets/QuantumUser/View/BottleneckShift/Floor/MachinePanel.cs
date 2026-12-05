@@ -12,6 +12,8 @@ namespace BottleneckShift.View {
 
     readonly RectTransform _root;
     readonly Text _setFor;
+    readonly Text _process;
+    readonly Text _setup;
     readonly Image _setForBackground;
     readonly Image _bar;
     readonly Image _barFill;
@@ -29,8 +31,8 @@ namespace BottleneckShift.View {
 
       var y = -Padding;
       var title = Row(ui, "Name", text.Station(name), Look.TitleTextSize, Look.Text, true, ref y, TitleHeight);
-      var processRow = Row(ui, "Process", process, DetailTextSize, Look.Text, false, ref y, RowHeight);
-      var setupRow = Row(ui, "Setup", setup, DetailTextSize, Look.TextDim, false, ref y, RowHeight);
+      _process = Row(ui, "Process", process, DetailTextSize, Look.Text, false, ref y, RowHeight);
+      _setup = Row(ui, "Setup", setup, DetailTextSize, Look.TextDim, false, ref y, RowHeight);
       y -= 2f;
       _setForBackground = ui.Rounded(_root, "Set for background", Look.BarBack);
       UiKit.Place(_setForBackground.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(10f, RowHeight + 2f));
@@ -49,7 +51,7 @@ namespace BottleneckShift.View {
       UiKit.Stretch(_state.rectTransform);
       y -= BarHeight + Padding;
 
-      var widest = Mathf.Max(title.preferredWidth, processRow.preferredWidth, setupRow.preferredWidth);
+      var widest = Mathf.Max(title.preferredWidth, _process.preferredWidth, _setup.preferredWidth);
       foreach (var value in widestValues) {
         _state.text = value;
         widest = Mathf.Max(widest, _state.preferredWidth);
@@ -78,6 +80,11 @@ namespace BottleneckShift.View {
     }
 
     public void Kick(float strength) => _punch.Kick(strength);
+
+    public void SetDetails(string process, string setup) {
+      UiKit.Set(_process, process);
+      UiKit.Set(_setup, setup);
+    }
 
     public void Update(string setForText, Color setForColor, string stateText, Color stateColor, float barFill, Color barColor, Color barBack,
       float deltaTime) {

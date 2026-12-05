@@ -19,6 +19,7 @@ namespace BottleneckShift.Simulation.Tests {
     public readonly int[] BlockedTicks = new int[Enum.GetValues(typeof(BlockedBy)).Length];
     public int LongestIdleTicks;
     public int CurrentIdleTicks;
+    public int IdleStretchesOverLimit;
     public Vector2 LastPosition;
     public float MetresWalked;
 
@@ -63,6 +64,7 @@ namespace BottleneckShift.Simulation.Tests {
   public sealed unsafe class ShiftMeasurement {
     const int Tps = ShiftDriver.TicksPerSecond;
     const int BucketSeconds = 30;
+    public const int IdleStretchLimitTicks = 5 * Tps;
 
     readonly TeamShift _team;
     int _paidSeen;
@@ -89,6 +91,12 @@ namespace BottleneckShift.Simulation.Tests {
     public int TicksBelowZero;
     public int ShiftTicks;
     public string OrderSizes;
+    public int LastDueTick;
+    public int MiddleTicks;
+    public int MiddleOpenOrderTicks;
+    public int MiddleOpenOrdersMin = int.MaxValue;
+    public int MiddleOpenOrdersMax;
+    public int MiddleTicksWithTwoToFourOpen;
 
     public ShiftMeasurement(TeamShift team) {
       _team = team;
@@ -173,6 +181,9 @@ namespace BottleneckShift.Simulation.Tests {
         } else {
           m.CurrentIdleTicks++;
           m.LongestIdleTicks = Math.Max(m.LongestIdleTicks, m.CurrentIdleTicks);
+          if (m.CurrentIdleTicks == IdleStretchLimitTicks + 1) {
+            m.IdleStretchesOverLimit++;
+          }
         }
         var position = script.Position;
         var moved = (position - m.LastPosition).magnitude;
@@ -193,6 +204,8 @@ namespace BottleneckShift.Simulation.Tests {
         }
       }
 
+      SampleOpenOrders(f.Global->Tally.OrdersOpen, clock, f.Global->ShiftLengthTicks);
+
       for (int i = 0; i < _team.Map.Machines.Length; i++) {
         var machine = f.Get<Machine>(_team.Map.Machines[i].Entity);
         var mm = PerMachine[i];
@@ -210,6 +223,19 @@ namespace BottleneckShift.Simulation.Tests {
             bucket.OvenRunTicks++;
           }
         }
+      }
+    }
+
+    void SampleOpenOrders(int open, int clock, int shiftTicks) {
+      if (clock * 4 < shiftTicks || clock * 4 > shiftTicks * 3) {
+        return;
+      }
+      MiddleTicks++;
+      MiddleOpenOrderTicks += open;
+      MiddleOpenOrdersMin = Math.Min(MiddleOpenOrdersMin, open);
+      MiddleOpenOrdersMax = Math.Max(MiddleOpenOrdersMax, open);
+      if (open >= 2 && open <= 4) {
+        MiddleTicksWithTwoToFourOpen++;
       }
     }
 
@@ -246,6 +272,7 @@ namespace BottleneckShift.Simulation.Tests {
       foreach (var pair in f.GetComponentIterator<Order>()) {
         var o = pair.Component;
         sizes.Add((o.ScheduleIndex, $"{o.Quantity}{driver.Shift.PartTypes[o.PartType].Name[0]}"));
+        LastDueTick = Math.Max(LastDueTick, o.DueTick);
       }
       OrderSizes = string.Join(" ", sizes.OrderBy(s => s.index).Select(s => s.text));
       for (int i = 0; i < _team.Map.Machines.Length; i++) {
@@ -257,6 +284,25 @@ namespace BottleneckShift.Simulation.Tests {
         PerMachine[i].IdleShare = machine.TicksIdle / total;
       }
     }
+
+    public float OvenUtilization => PerMachine.Count > 0 ? PerMachine[PerMachine.Count - 1].RunShare : 0f;
+    public bool OvenBusiestMachine => PerMachine.Count > 0 && PerMachine.All(m => m.RunShare <= OvenUtilization);
+    public int IdleStretchesOverLimit => PerWorker.Sum(w => w.IdleStretchesOverLimit);
+    public int LongestWorkerIdleTicks => PerWorker.Max(w => w.LongestIdleTicks);
+    public float NetAgainstTarget => ProfitTargetCents != 0 ? (float)(Money.NetProfitCents - ProfitTargetCents) / ProfitTargetCents : 0f;
+    public float MiddleOpenOrdersMean => MiddleTicks > 0 ? (float)MiddleOpenOrderTicks / MiddleTicks : 0f;
+    public float MiddleShareTwoToFourOpen => MiddleTicks > 0 ? (float)MiddleTicksWithTwoToFourOpen / MiddleTicks : 0f;
+    public float LastDueBeforeEndSeconds => (float)(ShiftTicks - LastDueTick) / Tps;
+
+    public static string AcceptanceHeader =>
+      "| Run | Purposeful mean (min) | Idle >5 s count / longest | First pay | Oven run (busiest) | Net | vs target | Late / cancelled | Open mid mean (min-max, 2-4 share) | Last due before end |\n" +
+      "|---|---|---|---|---|---|---|---|---|---|";
+
+    public string AcceptanceRow =>
+      $"| {Label} | {Pct(MeanPurposefulShare)} ({Pct(MinPurposefulShare)}) | {IdleStretchesOverLimit} / {Sec(LongestWorkerIdleTicks)} | " +
+      $"{(Payments.Count > 0 ? FirstPaymentSeconds.ToString("0") + "s" : "-")} | {Pct(OvenUtilization)} ({(OvenBusiestMachine ? "yes" : "no")}) | " +
+      $"{Euros(Money.NetProfitCents)} | {(NetAgainstTarget >= 0 ? "+" : "")}{Pct(NetAgainstTarget)} | {Tally.OrdersCompletedLate} / {Tally.OrdersCancelled} | " +
+      $"{MiddleOpenOrdersMean:0.0} ({(MiddleTicks > 0 ? MiddleOpenOrdersMin : 0)}-{MiddleOpenOrdersMax}, {Pct(MiddleShareTwoToFourOpen)}) | {LastDueBeforeEndSeconds:0}s |";
 
     static string Euros(long cents) => (cents / 100.0).ToString("0");
 
@@ -293,7 +339,7 @@ namespace BottleneckShift.Simulation.Tests {
         var shares = string.Join(" ", Enum.GetValues(typeof(WorkerActivity)).Cast<WorkerActivity>()
           .Where(a => w.ActivityTicks[(int)a] > 0)
           .Select(a => $"{a} {Pct((float)w.ActivityTicks[(int)a] / Math.Max(1, w.Ticks))}"));
-        s.AppendLine($"  Worker {w.Player + 1}: purposeful {Pct(w.PurposefulShare)}, longest idle {Sec(w.LongestIdleTicks)}, walked {w.MetresWalked:0} m, " +
+        s.AppendLine($"  Worker {w.Player + 1}: purposeful {Pct(w.PurposefulShare)}, longest idle {Sec(w.LongestIdleTicks)}, idle over 5 s {w.IdleStretchesOverLimit} times, walked {w.MetresWalked:0} m, " +
           $"blocked by Tote {Sec(w.BlockedTicks[0])} Worker {Sec(w.BlockedTicks[1])} Station/wall {Sec(w.BlockedTicks[2])}; {shares}");
       }
       s.AppendLine($"Most Totes on floor {MostTotesOnFloor}, in play {MostTotesInPlay}; longest whole-team idle {Sec(LongestTeamIdleTicks)} ending at {Sec(LongestTeamIdleEndTick)}; lowest cash {Euros(LowestCashCents)}, below zero {Pct((float)TicksBelowZero / Math.Max(1, ShiftTicks))}");
@@ -308,6 +354,11 @@ namespace BottleneckShift.Simulation.Tests {
       Directory.CreateDirectory(ReportFolder);
       var list = runs.ToList();
       var s = new StringBuilder();
+      s.AppendLine(AcceptanceHeader);
+      foreach (var run in list) {
+        s.AppendLine(run.AcceptanceRow);
+      }
+      s.AppendLine();
       s.AppendLine(TableHeader);
       foreach (var run in list) {
         s.AppendLine(run.TableRow);

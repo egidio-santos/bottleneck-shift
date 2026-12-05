@@ -55,7 +55,7 @@ namespace BottleneckShift.Simulation.Tests {
     const float ReleaseHandlingSeconds = 8f;
     const float HandlingBetweenMachinesSeconds = 4f;
     const float CarryToDockSeconds = 5f;
-    const float SetupSkipBonusSeconds = 40f;
+    const float SetupSkipBonusSeconds = 6f;
 
     static readonly Vector2[] Sides = { Vector2.down, Vector2.up, Vector2.left, Vector2.right };
 
@@ -70,16 +70,26 @@ namespace BottleneckShift.Simulation.Tests {
     public TeamPlan(TeamShift team, TeamPolicy policy, int workerCount) {
       _team = team;
       Policy = policy;
-      _stagesBySeat = RolesFor(workerCount, Map.Machines.Length + 1);
+      _stagesBySeat = RolesFor(workerCount);
     }
 
-    public static int[][] RolesFor(int workerCount, int stageCount) {
-      var all = Enumerable.Range(0, stageCount).ToArray();
+    const int ReleaseStage = 0;
+    const int SawStage = 1;
+    const int MillStage = 2;
+    const int OvenStage = 3;
+    const int ShipStage = 4;
+    const int StageCount = 5;
+
+    static int FeedStage(int machine) => machine + 1;
+
+    public static int[][] RolesFor(int workerCount) {
       switch (workerCount) {
-        case 1: return new[] { all };
-        case 2: return new[] { new[] { 0, 1 }, new[] { 2, 3 } };
-        case 3: return new[] { new[] { 0, 1 }, new[] { 2 }, new[] { 3, 2 } };
-        default: return Enumerable.Range(0, workerCount).Select(i => new[] { Math.Min(i, stageCount - 1) }).ToArray();
+        case 1: return new[] { Enumerable.Range(0, StageCount).ToArray() };
+        case 2: return new[] { new[] { ReleaseStage, SawStage, MillStage }, new[] { MillStage, OvenStage, ShipStage } };
+        case 3: return new[] { new[] { ReleaseStage, SawStage }, new[] { MillStage }, new[] { OvenStage, ShipStage } };
+        default:
+          var four = new[] { new[] { ReleaseStage }, new[] { SawStage }, new[] { MillStage }, new[] { OvenStage, ShipStage } };
+          return Enumerable.Range(0, workerCount).Select(i => four[i % four.Length]).ToArray();
       }
     }
 
@@ -105,16 +115,27 @@ namespace BottleneckShift.Simulation.Tests {
       }
       var stages = StagesFor(w);
 
+      if (stages.Contains(FeedStage(OvenIndex)) && FinishesSoon(OvenIndex) && Claims.IsFreeFor(TeamClaims.Feed(OvenIndex), w) && Claims.IsFreeFor(TeamClaims.Unload(OvenIndex), w)) {
+        var next = ChooseWaitingTote(OvenIndex, w);
+        if (next != EntityRef.None) {
+          Claims.Take(TeamClaims.Feed(OvenIndex), w);
+          Claims.Take(TeamClaims.Unload(OvenIndex), w);
+          Claims.Take(TeamClaims.Tote(next), w);
+          name = "stage for Oven";
+          return StageForTheOven(w, next);
+        }
+      }
+
       for (int m = MachineCount - 1; m >= 0; m--) {
         var machine = MachineAt(m);
-        if (stages.Contains(m + 1) && machine.Blocked && Claims.Take(TeamClaims.Unload(m), w)) {
+        if (stages.Contains(FeedStage(m + 1)) && machine.Blocked && Claims.Take(TeamClaims.Unload(m), w)) {
           name = "unload " + Map.Machines[m].Name;
           return Unload(w, m);
         }
-        if (!stages.Contains(m) || !Claims.IsFreeFor(TeamClaims.Feed(m), w)) {
+        if (!stages.Contains(FeedStage(m)) || !Claims.IsFreeFor(TeamClaims.Feed(m), w)) {
           continue;
         }
-        if (machine.Tote != EntityRef.None && !machine.InRun && !machine.Blocked) {
+        if (machine.Tote != EntityRef.None && !machine.Blocked && (!machine.InRun || machine.HandOperated)) {
           Claims.Take(TeamClaims.Feed(m), w);
           name = "start " + Map.Machines[m].Name;
           return RunMachine(w, m);
@@ -129,7 +150,7 @@ namespace BottleneckShift.Simulation.Tests {
           }
         }
       }
-      if (stages.Contains(MachineCount)) {
+      if (stages.Contains(ShipStage)) {
         var finished = FloorTotes().FirstOrDefault(t => IsFinished(F.Get<Tote>(t)) && Claims.IsFreeFor(TeamClaims.Tote(t), w));
         if (finished != EntityRef.None) {
           Claims.Take(TeamClaims.Tote(finished), w);
@@ -137,10 +158,15 @@ namespace BottleneckShift.Simulation.Tests {
           return PickUpAndDeliver(w, finished);
         }
       }
-      if (stages.Contains(0) && Claims.IsFreeFor(TeamClaims.Release, w) && DecideRelease(out var partType, out var parts)) {
+      if (stages.Contains(ReleaseStage) && Claims.IsFreeFor(TeamClaims.Release, w) && DecideRelease(out var partType, out var parts)) {
         Claims.Take(TeamClaims.Release, w);
         name = $"release {parts} {Shift.PartTypes[partType].Name}";
         return Release(w, partType, parts);
+      }
+      var dodge = DodgeSpot(w);
+      if (dodge.HasValue) {
+        name = "make way";
+        return w.WalkTo(dodge.Value, WorkerActivity.Walking, 0.1f, 1f);
       }
       var aside = StepAsideSpot(w);
       if (aside.HasValue) {
@@ -156,7 +182,7 @@ namespace BottleneckShift.Simulation.Tests {
       if (w.TicksWithoutJob < Policy.HelpAfterSeconds * Tps) {
         return own;
       }
-      return Enumerable.Range(0, MachineCount + 1)
+      return Enumerable.Range(0, StageCount)
         .Where(stage => own.Contains(stage) || !_team.Workers.Any(o => o != w && !o.HasJob && OwnsStage(o, stage)))
         .ToArray();
     }
@@ -228,19 +254,28 @@ namespace BottleneckShift.Simulation.Tests {
     }
 
     IEnumerable<WorkerActivity> Deliver(WorkerScript w) {
-      var tote = w.Carried;
-      for (int tries = 0; tries < 60 && w.Carried == tote && tote != EntityRef.None; tries++) {
+      for (int tries = 0; tries < 60 && w.IsCarrying; tries++) {
+        var tote = w.Carried;
         var state = F.Get<Tote>(tote);
         if (IsFinished(state)) {
           foreach (var a in Ship(w)) yield return a;
           continue;
         }
         var m = NextMachineOf(state);
-        if (MachineAt(m).Tote == EntityRef.None && Claims.Take(TeamClaims.Feed(m), w)) {
+        var goesFirst = !MoreUrgentToteWaits(m, tote, w);
+        if (goesFirst && MachineAt(m).Tote == EntityRef.None && Claims.Take(TeamClaims.Feed(m), w)) {
           foreach (var a in PutOnAndRun(w, m)) yield return a;
           if (w.Carried == tote) {
             Claims.Drop(TeamClaims.Feed(m), w);
           }
+          continue;
+        }
+        if (goesFirst && Policy.UseToteSwap && (MachineAt(m).Blocked || FinishesSoon(m)) && Claims.IsFreeFor(TeamClaims.Unload(m), w) && Claims.Take(TeamClaims.Feed(m), w)) {
+          Claims.Take(TeamClaims.Unload(m), w);
+          foreach (var a in WaitUntilFinished(w, m)) yield return a;
+          foreach (var a in SwapAndRun(w, m)) yield return a;
+          Claims.Drop(TeamClaims.Unload(m), w);
+          Claims.Drop(TeamClaims.Feed(m), w);
           continue;
         }
         var spot = ClaimWaitingSpot(w, m);
@@ -283,20 +318,83 @@ namespace BottleneckShift.Simulation.Tests {
       if (w.IsCarrying) {
         yield break;
       }
+      if (MachineAt(m).HandOperated && !StagesFor(w).Contains(FeedStage(m))) {
+        Claims.Drop(TeamClaims.Feed(m), w);
+        yield break;
+      }
       foreach (var a in RunMachine(w, m)) yield return a;
     }
 
-    IEnumerable<WorkerActivity> RunMachine(WorkerScript w, int m) {
+    bool FinishesSoon(int m) {
+      var machine = MachineAt(m);
+      if (machine.HandOperated || !machine.InRun || !Policy.UseToteSwap) {
+        return false;
+      }
+      return machine.RunLengthTicks - machine.RunElapsedTicks <= Policy.StageForTheOvenSeconds * Tps;
+    }
+
+    IEnumerable<WorkerActivity> StageForTheOven(WorkerScript w, EntityRef tote) {
+      var oven = OvenIndex;
+      foreach (var a in PickUp(w, tote)) yield return a;
+      Claims.Drop(TeamClaims.Tote(tote), w);
+      if (w.Carried != tote) {
+        Claims.Drop(TeamClaims.Feed(oven), w);
+        Claims.Drop(TeamClaims.Unload(oven), w);
+        yield break;
+      }
+      foreach (var a in WaitUntilFinished(w, oven)) yield return a;
+      if (MachineAt(oven).Blocked) {
+        foreach (var a in SwapAndRun(w, oven)) yield return a;
+      }
+      Claims.Drop(TeamClaims.Feed(oven), w);
+      Claims.Drop(TeamClaims.Unload(oven), w);
+      if (w.IsCarrying) {
+        foreach (var a in Deliver(w)) yield return a;
+      }
+    }
+
+    IEnumerable<WorkerActivity> WaitUntilFinished(WorkerScript w, int m) {
+      var station = Map.Machines[m];
+      foreach (var a in w.WalkTo(w.FreeSlotOf(station))) yield return a;
+      for (int waited = 0; MachineAt(m).InRun && waited < 10 * Tps; waited += Tps / 8) {
+        foreach (var a in w.Pause(Tps / 8, WorkerActivity.Waiting)) yield return a;
+      }
+    }
+
+    IEnumerable<WorkerActivity> SwapAndRun(WorkerScript w, int m) {
+      var station = Map.Machines[m];
+      foreach (var a in w.WalkTo(w.FreeSlotOf(station))) yield return a;
+      if (!MachineAt(m).Blocked) {
+        yield break;
+      }
+      var brought = w.Carried;
+      foreach (var a in w.Press(DriverButton.Carry, station.Entity, station.Box.NearestPoint(w.Position))) yield return a;
+      if (MachineAt(m).Tote != brought) {
+        yield break;
+      }
+      if (MachineAt(m).HandOperated && !StagesFor(w).Contains(FeedStage(m))) {
+        yield break;
+      }
+      foreach (var a in RunMachine(w, m, unloadAfterHandWork: false)) yield return a;
+    }
+
+    IEnumerable<WorkerActivity> RunMachine(WorkerScript w, int m, bool unloadAfterHandWork = true) {
       var station = Map.Machines[m];
       if (station.Box.DistanceTo(w.Position) > Driver.Worker.Reach.AsFloat - 0.1f) {
         foreach (var a in w.WalkTo(w.FreeSlotOf(station))) yield return a;
+      }
+      if (MachineAt(m).HandOperated) {
+        foreach (var a in WorkByHand(w, m, unloadAfterHandWork)) yield return a;
+        yield break;
       }
       if (Driver.NeedsSetup(station.Name)) {
         foreach (var a in w.Face(station.Box.NearestPoint(w.Position))) yield return a;
         if (w.Target != station.Entity) {
           yield break;
         }
-        foreach (var a in w.HoldUseWhile(() => Driver.NeedsSetup(station.Name) && w.Target == station.Entity, 60 * Tps)) yield return a;
+        foreach (var a in w.HoldUse(() => Driver.NeedsSetup(station.Name) && w.Target == station.Entity, () => WorkerActivity.SettingUp, 60 * Tps)) {
+          yield return a;
+        }
       }
       var machine = MachineAt(m);
       if (machine.Tote == EntityRef.None || machine.InRun || machine.Blocked || Driver.NeedsSetup(station.Name)) {
@@ -304,6 +402,32 @@ namespace BottleneckShift.Simulation.Tests {
       }
       foreach (var a in w.Press(DriverButton.Use, station.Entity, station.Box.NearestPoint(w.Position))) yield return a;
       Claims.Drop(TeamClaims.Feed(m), w);
+    }
+
+    bool NeedsHands(int m) {
+      var machine = MachineAt(m);
+      return machine.Tote != EntityRef.None && !machine.Blocked;
+    }
+
+    IEnumerable<WorkerActivity> WorkByHand(WorkerScript w, int m, bool unloadAfter) {
+      var station = Map.Machines[m];
+      foreach (var a in w.Face(station.Box.NearestPoint(w.Position))) yield return a;
+      if (w.Target != station.Entity) {
+        yield break;
+      }
+      foreach (var a in w.HoldUse(() => NeedsHands(m) && w.Target == station.Entity,
+                 () => Driver.NeedsSetup(station.Name) ? WorkerActivity.SettingUp : WorkerActivity.WorkingParts, 60 * Tps)) {
+        yield return a;
+      }
+      Claims.Drop(TeamClaims.Feed(m), w);
+      if (!unloadAfter || w.IsCarrying || !MachineAt(m).Blocked || !StagesFor(w).Contains(FeedStage(m + 1)) || !Claims.Take(TeamClaims.Unload(m), w)) {
+        yield break;
+      }
+      foreach (var a in w.Press(DriverButton.Carry, station.Entity, station.Box.NearestPoint(w.Position))) yield return a;
+      Claims.Drop(TeamClaims.Unload(m), w);
+      if (w.IsCarrying) {
+        foreach (var a in Deliver(w)) yield return a;
+      }
     }
 
     IEnumerable<WorkerActivity> Release(WorkerScript w, int partType, int parts) {
@@ -344,6 +468,36 @@ namespace BottleneckShift.Simulation.Tests {
       return -1;
     }
 
+    Vector2? DodgeSpot(WorkerScript w) {
+      foreach (var other in _team.Workers) {
+        if (other == w || !other.HasJob) {
+          continue;
+        }
+        var offset = w.Position - other.Position;
+        if (other.Activity == WorkerActivity.Waiting && offset.magnitude < 2.5f) {
+          var away = w.Position + offset.normalized * 1.2f;
+          if (Map.Grid.IsFree(away)) {
+            return away;
+          }
+        }
+        var move = other.CommandedMove;
+        if (move.magnitude < 0.1f) {
+          continue;
+        }
+        if (offset.magnitude > 1.3f || Vector2.Dot(move.normalized, offset.normalized) < 0.3f) {
+          continue;
+        }
+        var side = Vector2.Perpendicular(move.normalized);
+        foreach (var sign in new[] { 1f, -1f }) {
+          var spot = w.Position + side * sign * 1.1f;
+          if (Map.Grid.IsFree(spot) && Vector2.Dot(spot - other.Position, side * sign) > 0f) {
+            return spot;
+          }
+        }
+      }
+      return null;
+    }
+
     Vector2? StepAsideSpot(WorkerScript w) {
       var position = w.Position;
       foreach (var station in Map.Stations) {
@@ -381,6 +535,18 @@ namespace BottleneckShift.Simulation.Tests {
       return earliestDue - (int)(SetupSkipBonusSeconds * Tps);
     }
 
+    bool MoreUrgentToteWaits(int m, EntityRef carried, WorkerScript w) {
+      if (!Policy.QueueByDueTimeAndSetup) {
+        return false;
+      }
+      var waiting = ChooseWaitingTote(m, w);
+      if (waiting == EntityRef.None) {
+        return false;
+      }
+      var setUpFor = MachineAt(m).SetUpFor;
+      return QueuePriorityTick(F.Get<Tote>(waiting).PartType, setUpFor) < QueuePriorityTick(F.Get<Tote>(carried).PartType, setUpFor);
+    }
+
     EntityRef ChooseWaitingTote(int m, WorkerScript w) {
       var setUpFor = MachineAt(m).SetUpFor;
       return FloorTotes()
@@ -397,9 +563,8 @@ namespace BottleneckShift.Simulation.Tests {
     bool DecideRelease(out int partType, out int parts) {
       partType = -1;
       parts = 0;
-      if (Policy.Release == ReleaseRule.WheneverTheSawIsFree) {
-        var saw = MachineAt(0);
-        if (saw.Tote != EntityRef.None || ChooseWaitingTote(0, null) != EntityRef.None) {
+      if (Policy.Release == ReleaseRule.WheneverNothingWaitsForTheSaw) {
+        if (ChooseWaitingTote(0, null) != EntityRef.None) {
           return false;
         }
       }
@@ -418,7 +583,7 @@ namespace BottleneckShift.Simulation.Tests {
       }
 
       if (shortOrders.Count == 0) {
-        if (Policy.Release != ReleaseRule.WheneverTheSawIsFree) {
+        if (Policy.Release != ReleaseRule.WheneverNothingWaitsForTheSaw) {
           return false;
         }
         partType = _lastReleasedType < 0 ? 0 : (_lastReleasedType + 1) % Shift.PartTypes.Length;
@@ -431,8 +596,9 @@ namespace BottleneckShift.Simulation.Tests {
         parts = limit;
       } else {
         parts = Math.Min(limit, shortOrders[0].missing);
+        var combineUpTo = Math.Min(limit, Math.Max(parts, (int)(Policy.MaxOvenSecondsPerTote / OvenProcessSeconds)));
         for (int i = 1; i < shortOrders.Count; i++) {
-          if (shortOrders[i].type == partType && parts + shortOrders[i].missing <= limit) {
+          if (shortOrders[i].type == partType && parts + shortOrders[i].missing <= combineUpTo) {
             parts += shortOrders[i].missing;
           }
         }

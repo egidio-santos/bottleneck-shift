@@ -10,6 +10,7 @@ namespace BottleneckShift.View {
     NeedsSetup,
     SettingUp,
     Running,
+    Paused,
     Blocked
   }
 
@@ -59,6 +60,8 @@ namespace BottleneckShift.View {
     int _stateA = -1, _stateB = -1;
     int _setForShown = -1;
     string _setForText;
+    int _processTicks;
+    int _setupTicks;
 
     public MachinePanel Panel => _panel;
     public MachineMood Mood => _mood;
@@ -102,13 +105,29 @@ namespace BottleneckShift.View {
             Look.Darker(Look.PartType(machine.SetUpFor), 0.75f));
           _motion = new MachineMotion(_bodyGroup, spec.Name, size, Height);
           _light = new StackLight(_bodyGroup, new Vector3(size.x / 2f - 0.12f, Height, -size.y / 2f + 0.12f));
-          var process = text.Format("machine.process", text.Seconds(machine.ProcessTimeTicks, f.UpdateRate));
-          var setup = text.Format("machine.setup", text.Seconds(machine.SetupTimeTicks, f.UpdateRate));
+          var process = ProcessText(machine, f.UpdateRate);
+          var setup = SetupText(machine, f.UpdateRate);
+          _processTicks = machine.ProcessTimeTicks;
+          _setupTicks = machine.SetupTimeTicks;
           _panel = new MachinePanel(ui, text, spec.Name, process, setup, panelValues);
           _hum = sounds.CreateLoop("Hum " + spec.Name);
           _humPitch = Look.HumPitch(machine.MachineIndex);
           break;
       }
+    }
+
+    string ProcessText(Machine machine, int ticksPerSecond) =>
+      _text.Format(machine.HandOperated ? "machine.processByHand" : "machine.process", _text.Seconds(machine.ProcessTimeTicks, ticksPerSecond));
+
+    string SetupText(Machine machine, int ticksPerSecond) => _text.Format("machine.setup", _text.Seconds(machine.SetupTimeTicks, ticksPerSecond));
+
+    void UpdateDetails(Machine machine, int ticksPerSecond) {
+      if (machine.ProcessTimeTicks == _processTicks && machine.SetupTimeTicks == _setupTicks) {
+        return;
+      }
+      _processTicks = machine.ProcessTimeTicks;
+      _setupTicks = machine.SetupTimeTicks;
+      _panel.SetDetails(ProcessText(machine, ticksPerSecond), SetupText(machine, ticksPerSecond));
     }
 
     static Text BackSideLabel(UiKit ui, string value, int size, float backSide) {
@@ -184,6 +203,7 @@ namespace BottleneckShift.View {
       _motion.Update(mood == MachineMood.Running, mood == MachineMood.SettingUp, deltaTime, time);
       UpdateStation(deltaTime);
       UpdateHum(mood == MachineMood.Running, deltaTime);
+      UpdateDetails(machine, f.UpdateRate);
       UpdatePanel(machine, shift, mood, time, deltaTime);
     }
 
@@ -254,7 +274,7 @@ namespace BottleneckShift.View {
 
     static MachineMood MoodOf(Frame f, Machine machine, ShiftConfig shift) {
       if (machine.InRun) {
-        return MachineMood.Running;
+        return !machine.HandOperated || machine.RunAdvancedOnTick >= f.Number - 1 ? MachineMood.Running : MachineMood.Paused;
       }
       if (machine.Blocked) {
         return MachineMood.Blocked;
@@ -277,6 +297,8 @@ namespace BottleneckShift.View {
       switch (mood) {
         case MachineMood.Running:
           return Color.Lerp(Look.MachineIdle, Look.MachineRun, 0.7f);
+        case MachineMood.Paused:
+          return Color.Lerp(Look.MachineIdle, Look.MachineRun, 0.25f);
         case MachineMood.SettingUp:
           return Color.Lerp(Look.MachineIdle, Look.MachineSetup, 0.6f);
         case MachineMood.Blocked:
@@ -300,11 +322,22 @@ namespace BottleneckShift.View {
       var barBack = Look.BarBack;
       var stateColor = Look.Text;
       switch (mood) {
+        case MachineMood.Running when machine.HandOperated:
+          SetState("machine.state.work", Mathf.Min(machine.RunPartsDone + 1, machine.RunParts), machine.RunParts);
+          fill = machine.PartProgress.AsFloat;
+          barColor = Look.MachineRun;
+          break;
         case MachineMood.Running:
-          var batch = machine.ProcessTimeTicks > 0 ? machine.RunLengthTicks / machine.ProcessTimeTicks : 0;
-          SetState("machine.state.run", Mathf.Min(machine.RunPartsDone + 1, batch), batch);
+          SetState("machine.state.run", Mathf.Min(machine.RunPartsDone + 1, machine.RunParts), machine.RunParts);
           fill = machine.RunProgress.AsFloat;
           barColor = Look.MachineRun;
+          break;
+        case MachineMood.Paused:
+          SetState("machine.state.paused", Mathf.Min(machine.RunPartsDone + 1, machine.RunParts), machine.RunParts);
+          stateColor = Blink(time, SlowBlinkPerSecond) ? Look.Warn : Look.Text;
+          fill = machine.PartProgress.AsFloat;
+          barColor = Look.Darker(Look.MachineRun, 0.6f);
+          barBack = Look.Darker(Look.MachineRun, 0.3f);
           break;
         case MachineMood.Blocked:
           SetState("machine.state.blocked");
