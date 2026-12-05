@@ -147,7 +147,6 @@ namespace Quantum.Prototypes {
   public unsafe partial class OrderPrototype : ComponentPrototype<Quantum.Order> {
     public Int32 ScheduleIndex;
     public Int32 PartType;
-    public Int32 BaseQuantity;
     public Int32 Quantity;
     public Int32 Filled;
     public Int32 ArrivalTick;
@@ -167,7 +166,6 @@ namespace Quantum.Prototypes {
     public void Materialize(Frame frame, ref Quantum.Order result, in PrototypeMaterializationContext context = default) {
       result.ScheduleIndex = this.ScheduleIndex;
       result.PartType = this.PartType;
-      result.BaseQuantity = this.BaseQuantity;
       result.Quantity = this.Quantity;
       result.Filled = this.Filled;
       result.ArrivalTick = this.ArrivalTick;

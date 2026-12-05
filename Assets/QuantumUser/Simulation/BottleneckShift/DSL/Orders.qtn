@@ -8,7 +8,6 @@ enum OrderStatus {
 component Order {
   Int32 ScheduleIndex;
   Int32 PartType;
-  Int32 BaseQuantity;
   Int32 Quantity;
   Int32 Filled;
   Int32 ArrivalTick;

@@ -27,26 +27,42 @@ namespace BottleneckShift.Simulation.Tests {
     }
 
     [Test]
+    public void Carry_WithTheBackToAnEmptyMachine_SetsTheToteOnTheFloor() {
+      using var driver = ShiftDriver.Create();
+      driver.StartShift();
+      driver.ReleaseAt(0, "Flange rack", 2);
+      driver.WalkTo(0, "Saw");
+      var tote = driver.CarriedTote(0);
+      driver.Frame.Unsafe.GetPointer<Worker>(driver.WorkerOf(0))->Facing = driver.Frame.Get<Station>(driver.Station("Saw")).Front;
+
+      driver.Press(0, DriverButton.Carry);
+
+      Assert.AreEqual(EntityRef.None, driver.MachineState("Saw").Tote);
+      Assert.AreEqual(EntityRef.None, driver.CarriedTote(0));
+      Assert.AreEqual(TotePlace.Floor, driver.ToteState(tote).Place);
+    }
+
+    [Test]
     public void Run_ProcessesEveryPartForOneProcessTimeEachThenBlocks() {
       using var driver = ToteOnSaw(3);
 
       driver.Press(0, DriverButton.Use);
       var saw = driver.MachineState("Saw");
       Assert.IsTrue(saw.InRun);
-      Assert.AreEqual(3 * 4 * Tps, saw.RunLengthTicks);
+      Assert.AreEqual(3 * 2 * Tps, saw.RunLengthTicks);
 
-      driver.WaitUntil(() => driver.MachineState("Saw").Blocked, 13 * Tps, "the Run finishes");
+      driver.WaitUntil(() => driver.MachineState("Saw").Blocked, 7 * Tps, "the Run finishes");
       saw = driver.MachineState("Saw");
       Assert.IsFalse(saw.InRun);
       Assert.AreEqual(1, driver.ToteState(saw.Tote).RouteStepsDone);
-      Assert.AreEqual(3 * 4 * Tps, saw.TicksInRun);
+      Assert.AreEqual(3 * 2 * Tps, saw.TicksInRun);
     }
 
     [Test]
     public void Blocked_LastsUntilAWorkerTakesTheTote() {
       using var driver = ToteOnSaw(1);
       driver.Press(0, DriverButton.Use);
-      driver.WaitUntil(() => driver.MachineState("Saw").Blocked, 5 * Tps, "the Run finishes");
+      driver.WaitUntil(() => driver.MachineState("Saw").Blocked, 3 * Tps, "the Run finishes");
 
       driver.Step(2 * Tps);
       Assert.IsTrue(driver.MachineState("Saw").Blocked);
@@ -101,7 +117,7 @@ namespace BottleneckShift.Simulation.Tests {
     public void Setup_AdvancesOnlyWhileUseIsHeldAndPausesOnRelease() {
       using var driver = ToteOnSaw(2, partType: 1);
       var setupTicks = driver.MachineState("Saw").SetupTimeTicks;
-      Assert.AreEqual(6 * Tps, setupTicks);
+      Assert.AreEqual(4 * Tps, setupTicks);
 
       driver.Hold(0, DriverButton.Use, 2 * Tps);
       Assert.AreEqual(2 * Tps, driver.MachineState("Saw").SetupProgressTicks);
@@ -111,12 +127,12 @@ namespace BottleneckShift.Simulation.Tests {
       Assert.AreEqual(2 * Tps, driver.MachineState("Saw").SetupProgressTicks, "progress pauses, it does not reset");
       Assert.AreEqual(0, driver.MachineState("Saw").SetUpFor);
 
-      driver.Hold(0, DriverButton.Use, 4 * Tps);
+      driver.Hold(0, DriverButton.Use, 2 * Tps);
       var saw = driver.MachineState("Saw");
       Assert.AreEqual(1, saw.SetUpFor);
       Assert.AreEqual(0, saw.SetupProgressTicks);
       Assert.IsFalse(saw.InRun, "the press that completes a Setup does not start the Run");
-      Assert.AreEqual(6 * Tps, saw.TicksInSetup);
+      Assert.AreEqual(4 * Tps, saw.TicksInSetup);
 
       driver.Press(0, DriverButton.Use);
       Assert.IsTrue(driver.MachineState("Saw").InRun);
@@ -147,7 +163,7 @@ namespace BottleneckShift.Simulation.Tests {
     [Test]
     public void MachineTicks_AddUpToTheClock() {
       using var driver = ToteOnSaw(2, partType: 1);
-      driver.Hold(0, DriverButton.Use, 6 * Tps);
+      driver.Hold(0, DriverButton.Use, 4 * Tps);
       driver.Press(0, DriverButton.Use);
       driver.Step(20 * Tps);
 
@@ -156,8 +172,8 @@ namespace BottleneckShift.Simulation.Tests {
         Assert.AreEqual(driver.ClockTicks, m.TicksInRun + m.TicksInSetup + m.TicksBlocked + m.TicksIdle, name);
       }
       var saw = driver.MachineState("Saw");
-      Assert.AreEqual(2 * 4 * Tps, saw.TicksInRun);
-      Assert.AreEqual(6 * Tps, saw.TicksInSetup);
+      Assert.AreEqual(2 * 2 * Tps, saw.TicksInRun);
+      Assert.AreEqual(4 * Tps, saw.TicksInSetup);
       Assert.That(saw.TicksBlocked > 0);
     }
   }

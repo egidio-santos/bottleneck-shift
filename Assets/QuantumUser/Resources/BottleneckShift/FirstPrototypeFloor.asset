@@ -18,9 +18,9 @@ MonoBehaviour:
       Value: 305581083605334326
   Size:
     X:
-      RawValue: 1048576
+      RawValue: 786432
     Y:
-      RawValue: 589824
+      RawValue: 458752
   EdgeThickness:
     RawValue: 65536
   ToteSize:
@@ -30,7 +30,7 @@ MonoBehaviour:
     Kind: 0
     Position:
       X:
-        RawValue: -458752
+        RawValue: -353894
       Y:
         RawValue: 78643
     Size:
@@ -55,9 +55,9 @@ MonoBehaviour:
     Kind: 0
     Position:
       X:
-        RawValue: -458752
+        RawValue: -353894
       Y:
-        RawValue: -65536
+        RawValue: -52429
     Size:
       X:
         RawValue: 78643
@@ -80,9 +80,9 @@ MonoBehaviour:
     Kind: 1
     Position:
       X:
-        RawValue: -229376
+        RawValue: -196608
       Y:
-        RawValue: 170394
+        RawValue: 190054
     Size:
       X:
         RawValue: 104858
@@ -95,9 +95,9 @@ MonoBehaviour:
         RawValue: -65536
     PartType: 0
     ProcessSeconds:
-      RawValue: 262144
+      RawValue: 131072
     SetupSeconds:
-      RawValue: 393216
+      RawValue: 262144
     View:
       Id:
         Value: 0
@@ -105,9 +105,9 @@ MonoBehaviour:
     Kind: 1
     Position:
       X:
-        RawValue: 0
+        RawValue: 26214
       Y:
-        RawValue: 170394
+        RawValue: 190054
     Size:
       X:
         RawValue: 104858
@@ -120,9 +120,9 @@ MonoBehaviour:
         RawValue: -65536
     PartType: 0
     ProcessSeconds:
-      RawValue: 327680
+      RawValue: 196608
     SetupSeconds:
-      RawValue: 393216
+      RawValue: 262144
     View:
       Id:
         Value: 0
@@ -130,9 +130,9 @@ MonoBehaviour:
     Kind: 1
     Position:
       X:
-        RawValue: 229376
+        RawValue: 255590
       Y:
-        RawValue: 170394
+        RawValue: 183501
     Size:
       X:
         RawValue: 131072
@@ -145,7 +145,7 @@ MonoBehaviour:
         RawValue: -65536
     PartType: 0
     ProcessSeconds:
-      RawValue: 524288
+      RawValue: 327680
     SetupSeconds:
       RawValue: 655360
     View:
@@ -155,14 +155,14 @@ MonoBehaviour:
     Kind: 2
     Position:
       X:
-        RawValue: 471859
+        RawValue: 353894
       Y:
-        RawValue: -32768
+        RawValue: -91750
     Size:
       X:
         RawValue: 78643
       Y:
-        RawValue: 196608
+        RawValue: 157286
     Front:
       X:
         RawValue: -65536
@@ -178,18 +178,18 @@ MonoBehaviour:
         Value: 0
   WorkerStartPoints:
   - X:
-      RawValue: -262144
-    Y:
       RawValue: -196608
-  - X:
+    Y:
       RawValue: -131072
-    Y:
-      RawValue: -196608
   - X:
-      RawValue: 0
+      RawValue: -65536
     Y:
-      RawValue: -196608
+      RawValue: -131072
   - X:
-      RawValue: 131072
+      RawValue: 65536
     Y:
-      RawValue: -196608
+      RawValue: -131072
+  - X:
+      RawValue: 196608
+    Y:
+      RawValue: -131072

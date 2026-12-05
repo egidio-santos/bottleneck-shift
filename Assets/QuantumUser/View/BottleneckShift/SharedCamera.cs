@@ -7,7 +7,7 @@ namespace BottleneckShift.View {
     const float ViewportLeft = 0.015f;
     const float ViewportRight = 0.985f;
     const float ViewportBottom = 0.01f;
-    const float ViewportTop = 0.75f;
+    const float ViewportTop = 0.67f;
     const int FitIterations = 60;
 
     readonly Camera _camera;

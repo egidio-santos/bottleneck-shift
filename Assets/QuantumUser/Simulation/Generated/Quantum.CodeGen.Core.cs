@@ -520,40 +520,37 @@ namespace Quantum {
   }
   [StructLayout(LayoutKind.Explicit)]
   public unsafe partial struct Order : Quantum.IComponent {
-    public const Int32 SIZE = 64;
+    public const Int32 SIZE = 56;
     public const Int32 ALIGNMENT = 8;
-    [FieldOffset(32)]
-    public Int32 ScheduleIndex;
-    [FieldOffset(24)]
-    public Int32 PartType;
-    [FieldOffset(4)]
-    public Int32 BaseQuantity;
     [FieldOffset(28)]
-    public Int32 Quantity;
+    public Int32 ScheduleIndex;
     [FieldOffset(20)]
+    public Int32 PartType;
+    [FieldOffset(24)]
+    public Int32 Quantity;
+    [FieldOffset(16)]
     public Int32 Filled;
     [FieldOffset(0)]
     public Int32 ArrivalTick;
-    [FieldOffset(16)]
-    public Int32 DueTick;
-    [FieldOffset(8)]
-    public Int32 CancelTick;
-    [FieldOffset(56)]
-    public Int64 PricePerPartCents;
-    [FieldOffset(36)]
-    public OrderStatus Status;
     [FieldOffset(12)]
-    public Int32 ClosedTick;
+    public Int32 DueTick;
+    [FieldOffset(4)]
+    public Int32 CancelTick;
     [FieldOffset(48)]
-    public Int64 PaidCents;
+    public Int64 PricePerPartCents;
+    [FieldOffset(32)]
+    public OrderStatus Status;
+    [FieldOffset(8)]
+    public Int32 ClosedTick;
     [FieldOffset(40)]
+    public Int64 PaidCents;
+    [FieldOffset(36)]
     public QBoolean PaidLate;
     public override readonly Int32 GetHashCode() {
       unchecked { 
         var hash = 6133;
         hash = hash * 31 + ScheduleIndex.GetHashCode();
         hash = hash * 31 + PartType.GetHashCode();
-        hash = hash * 31 + BaseQuantity.GetHashCode();
         hash = hash * 31 + Quantity.GetHashCode();
         hash = hash * 31 + Filled.GetHashCode();
         hash = hash * 31 + ArrivalTick.GetHashCode();
@@ -570,7 +567,6 @@ namespace Quantum {
     public static void Serialize(void* ptr, FrameSerializer serializer) {
       var p = (Order*)ptr;
       serializer.Stream.Serialize(&p->ArrivalTick);
-      serializer.Stream.Serialize(&p->BaseQuantity);
       serializer.Stream.Serialize(&p->CancelTick);
       serializer.Stream.Serialize(&p->ClosedTick);
       serializer.Stream.Serialize(&p->DueTick);

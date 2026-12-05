@@ -11,8 +11,7 @@ namespace Quantum {
         f.Add(e, new Order {
           ScheduleIndex = i,
           PartType = spec.PartType,
-          BaseQuantity = spec.Quantity,
-          Quantity = spec.Quantity,
+          Quantity = spec.QuantityFor(1),
           ArrivalTick = ShiftAssets.ToTicks(f, spec.ArrivalSeconds),
           DueTick = dueTick,
           CancelTick = dueTick + Math.Max(1, fallTicks),
@@ -24,10 +23,10 @@ namespace Quantum {
     }
 
     public static void ScaleToWorkerCount(Frame f, int workerCount) {
-      var percent = ShiftAssets.Shift(f).OrderQuantityPercent(workerCount);
+      var shift = ShiftAssets.Shift(f);
       foreach (var pair in f.Unsafe.GetComponentBlockIterator<Order>()) {
         if (pair.Component->Status == OrderStatus.Upcoming) {
-          pair.Component->Quantity = ShiftConfig.ScaleQuantity(pair.Component->BaseQuantity, percent);
+          pair.Component->Quantity = shift.OrderSchedule[pair.Component->ScheduleIndex].QuantityFor(workerCount);
         }
       }
     }

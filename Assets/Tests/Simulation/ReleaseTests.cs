@@ -19,8 +19,22 @@ namespace BottleneckShift.Simulation.Tests {
       Assert.AreEqual(0, tote.RouteStepsDone);
       Assert.AreEqual(TotePlace.Carried, tote.Place);
       Assert.AreEqual(1, driver.Tally.PartsReleased);
-      Assert.AreEqual(2500, driver.Money.RawMaterialReleasedCents);
+      Assert.AreEqual(1500, driver.Money.RawMaterialReleasedCents);
       Assert.AreEqual(1, driver.Tally.PartsInInventory);
+    }
+
+    [Test]
+    public void Use_WithTheBackToTheRack_ReleasesNothing() {
+      using var driver = ShiftDriver.Create();
+      driver.StartShift();
+      driver.TeleportTo(0, "Flange rack");
+      driver.Frame.Unsafe.GetPointer<Worker>(driver.WorkerOf(0))->Facing = driver.Frame.Get<Station>(driver.Station("Flange rack")).Front;
+
+      driver.Press(0, DriverButton.Use);
+
+      Assert.AreEqual(EntityRef.None, driver.WorkerState(0).Target);
+      Assert.AreEqual(EntityRef.None, driver.CarriedTote(0));
+      Assert.AreEqual(0, driver.Tally.PartsReleased);
     }
 
     [Test]
@@ -35,7 +49,7 @@ namespace BottleneckShift.Simulation.Tests {
 
       Assert.AreEqual(6, driver.ToteState(driver.CarriedTote(0)).PartCount);
       Assert.AreEqual(6, driver.Tally.PartsReleased);
-      Assert.AreEqual(6 * 2000, driver.Money.RawMaterialReleasedCents);
+      Assert.AreEqual(6 * 1000, driver.Money.RawMaterialReleasedCents);
       Assert.AreEqual(new[] { RefusalReason.ToteAtLimit }, driver.Refusals.ToArray());
     }
 

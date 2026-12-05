@@ -20,8 +20,8 @@ namespace BottleneckShift.Simulation.Tests {
       Assert.AreEqual(driver.Station("Oven"), f.Global->Bottleneck);
       Assert.AreEqual(0, driver.MachineState("Saw").MachineIndex);
       Assert.AreEqual(2, driver.MachineState("Oven").MachineIndex);
-      Assert.AreEqual(1, driver.MachineState("Oven").SetUpFor);
-      Assert.AreEqual(8 * ShiftDriver.TicksPerSecond, driver.MachineState("Oven").ProcessTimeTicks);
+      Assert.AreEqual(0, driver.MachineState("Oven").SetUpFor);
+      Assert.AreEqual(5 * ShiftDriver.TicksPerSecond, driver.MachineState("Oven").ProcessTimeTicks);
       Assert.AreEqual(300 * ShiftDriver.TicksPerSecond, f.Global->ShiftLengthTicks);
     }
 
@@ -32,7 +32,7 @@ namespace BottleneckShift.Simulation.Tests {
       var second = driver.OrderState(1);
       Assert.AreEqual(OrderStatus.Upcoming, second.Status);
       Assert.AreEqual(15 * ShiftDriver.TicksPerSecond, second.ArrivalTick);
-      Assert.AreEqual(3, second.Quantity, "4 Brackets scaled to 80% for one Worker");
+      Assert.AreEqual(5, second.Quantity, "the second Order asks one Worker for 5 Flanges");
     }
 
     [Test]
@@ -146,13 +146,13 @@ namespace BottleneckShift.Simulation.Tests {
     [Test]
     public void PlayerRemovedInLobby_LosesTheWorkerAndOrdersRescale() {
       using var driver = ShiftDriver.Create(players: 2);
-      Assert.AreEqual(4, driver.OrderState(0).Quantity);
+      Assert.AreEqual(6, driver.OrderState(1).Quantity);
 
       driver.Emulator.RemovePlayer(1);
       driver.Step();
 
       Assert.AreEqual(1, driver.Frame.ComponentCount<Worker>());
-      Assert.AreEqual(3, driver.OrderState(0).Quantity);
+      Assert.AreEqual(5, driver.OrderState(1).Quantity);
     }
 
     [Test]
@@ -162,8 +162,8 @@ namespace BottleneckShift.Simulation.Tests {
       driver.StartShift();
 
       Assert.AreEqual(4, driver.Frame.Global->WorkersAtStart);
-      Assert.AreEqual(ShiftConfig.ScaleQuantity(6, 120), driver.OrderState(2).Quantity);
-      Assert.AreEqual(7, driver.OrderState(2).Quantity);
+      Assert.AreEqual(driver.Shift.OrderSchedule[2].QuantityFor(4), driver.OrderState(2).Quantity);
+      Assert.AreEqual(6, driver.OrderState(2).Quantity);
     }
   }
 }

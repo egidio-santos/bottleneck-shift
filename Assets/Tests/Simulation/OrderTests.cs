@@ -8,14 +8,13 @@ namespace BottleneckShift.Simulation.Tests {
     const int Tps = ShiftDriver.TicksPerSecond;
 
     static OrderSpec Flanges(int quantity, int arrival, int due) {
-      return new OrderSpec { PartType = 0, Quantity = quantity, ArrivalSeconds = arrival, DueSeconds = due, PricePerPartCents = 6000 };
+      return new OrderSpec { PartType = 0, QuantityByWorkerCount = new[] { quantity }, ArrivalSeconds = arrival, DueSeconds = due, PricePerPartCents = 6000 };
     }
 
     static ShiftDriver FastFloor(FP priceFallSeconds, params OrderSpec[] schedule) {
       var driver = ShiftDriver.Create(configure: (shift, floor, worker) => {
         shift.OrderSchedule = schedule;
         shift.OrderPriceFallSeconds = priceFallSeconds;
-        shift.OrderQuantityPercentByWorkerCount = new[] { 100 };
         shift.InitialSetUpFor = new[] { 0, 0, 0 };
         foreach (var station in floor.Stations) {
           station.ProcessSeconds = FP._0_10;
@@ -29,6 +28,26 @@ namespace BottleneckShift.Simulation.Tests {
     static void MakeFinishedFlanges(ShiftDriver driver, int parts) {
       driver.ReleaseAt(0, "Flange rack", parts);
       driver.CarryThroughRoute(0, "Saw", "Mill", "Oven");
+    }
+
+    [Test]
+    public void Quantity_ComesFromTheEntryForTheWorkerCount_TheLastEntryCoversLargerTeams() {
+      var spec = new OrderSpec { QuantityByWorkerCount = new[] { 3, 5 } };
+
+      Assert.AreEqual(3, spec.QuantityFor(1));
+      Assert.AreEqual(5, spec.QuantityFor(2));
+      Assert.AreEqual(5, spec.QuantityFor(4));
+      Assert.AreEqual(1, new OrderSpec { QuantityByWorkerCount = null }.QuantityFor(2));
+    }
+
+    [Test]
+    public void Quantity_IsSetForTheWorkersAtStart() {
+      using var driver = ShiftDriver.Create(players: 3, configure: (shift, floor, worker) =>
+        shift.OrderSchedule = new[] { new OrderSpec { PartType = 0, QuantityByWorkerCount = new[] { 2, 4 }, ArrivalSeconds = 10, DueSeconds = 100, PricePerPartCents = 6000 } });
+
+      driver.StartShift();
+
+      Assert.AreEqual(4, driver.OrderState(0).Quantity);
     }
 
     [Test]
@@ -59,8 +78,8 @@ namespace BottleneckShift.Simulation.Tests {
       Assert.AreEqual(0, driver.OrderState(1).Filled);
       Assert.AreEqual(1, driver.OrdersPaid.Count);
       Assert.AreEqual(12000, driver.Money.SalesCents);
-      Assert.AreEqual(4000, driver.Money.RawMaterialSoldCents);
-      Assert.AreEqual(8000, driver.Money.ThroughputCents);
+      Assert.AreEqual(2000, driver.Money.RawMaterialSoldCents);
+      Assert.AreEqual(10000, driver.Money.ThroughputCents);
       Assert.AreEqual(2, driver.Tally.PartsShipped);
       Assert.AreEqual(2, driver.Tally.PartsSold);
       Assert.AreEqual(0, driver.Tally.PartsInInventory);

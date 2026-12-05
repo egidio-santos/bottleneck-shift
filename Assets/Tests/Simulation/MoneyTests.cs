@@ -71,7 +71,7 @@ namespace BottleneckShift.Simulation.Tests {
       driver.RunToEnd();
 
       var money = driver.Money;
-      Assert.AreEqual(4 * 2000 + 2 * 2500, money.WriteOffCents);
+      Assert.AreEqual(4 * 1000 + 2 * 1500, money.WriteOffCents);
       Assert.AreEqual(0, money.ThroughputCents);
       Assert.AreEqual(-(money.OperatingExpenseCents + money.WriteOffCents), money.NetProfitCents);
       Assert.AreEqual(6, driver.Tally.PartsInTotes, "left on the floor");
