@@ -50,13 +50,279 @@ namespace Quantum.Prototypes {
   #endif //;
   
   [System.SerializableAttribute()]
-  [Quantum.Prototypes.Prototype(typeof(Quantum.Input))]
-  public unsafe partial class InputPrototype : StructPrototype {
+  [Quantum.Prototypes.Prototype(typeof(Quantum.Dock))]
+  public unsafe partial class DockPrototype : ComponentPrototype<Quantum.Dock> {
     [HideInInspector()]
     public Int32 _empty_prototype_dummy_field_;
+    partial void MaterializeUser(Frame frame, ref Quantum.Dock result, in PrototypeMaterializationContext context);
+    public override Boolean AddToEntity(FrameBase f, EntityRef entity, in PrototypeMaterializationContext context) {
+      Quantum.Dock component = default;
+      Materialize((Frame)f, ref component, in context);
+      return f.Set(entity, component) == SetResult.ComponentAdded;
+    }
+    public void Materialize(Frame frame, ref Quantum.Dock result, in PrototypeMaterializationContext context = default) {
+      MaterializeUser(frame, ref result, in context);
+    }
+  }
+  [System.SerializableAttribute()]
+  [Quantum.Prototypes.Prototype(typeof(Quantum.FloorEdge))]
+  public unsafe partial class FloorEdgePrototype : ComponentPrototype<Quantum.FloorEdge> {
+    [HideInInspector()]
+    public Int32 _empty_prototype_dummy_field_;
+    partial void MaterializeUser(Frame frame, ref Quantum.FloorEdge result, in PrototypeMaterializationContext context);
+    public override Boolean AddToEntity(FrameBase f, EntityRef entity, in PrototypeMaterializationContext context) {
+      Quantum.FloorEdge component = default;
+      Materialize((Frame)f, ref component, in context);
+      return f.Set(entity, component) == SetResult.ComponentAdded;
+    }
+    public void Materialize(Frame frame, ref Quantum.FloorEdge result, in PrototypeMaterializationContext context = default) {
+      MaterializeUser(frame, ref result, in context);
+    }
+  }
+  [System.SerializableAttribute()]
+  [Quantum.Prototypes.Prototype(typeof(Quantum.Input))]
+  public unsafe partial class InputPrototype : StructPrototype {
+    public FPVector2 Move;
+    public Button Carry;
+    public Button Use;
+    public Button Dash;
+    public Button Start;
     partial void MaterializeUser(Frame frame, ref Quantum.Input result, in PrototypeMaterializationContext context);
     public void Materialize(Frame frame, ref Quantum.Input result, in PrototypeMaterializationContext context = default) {
+      result.Move = this.Move;
+      result.Carry = this.Carry;
+      result.Use = this.Use;
+      result.Dash = this.Dash;
+      result.Start = this.Start;
       MaterializeUser(frame, ref result, in context);
+    }
+  }
+  [System.SerializableAttribute()]
+  [Quantum.Prototypes.Prototype(typeof(Quantum.Machine))]
+  public unsafe class MachinePrototype : ComponentPrototype<Quantum.Machine> {
+    public Int32 MachineIndex;
+    public Int32 ProcessTimeTicks;
+    public Int32 SetupTimeTicks;
+    public Int32 SetUpFor;
+    public Int32 SetupTowards;
+    public Int32 SetupProgressTicks;
+    public Int32 SetupAdvancedOnTick;
+    public MapEntityId Tote;
+    public QBoolean InRun;
+    public Int32 RunElapsedTicks;
+    public Int32 RunLengthTicks;
+    public QBoolean Blocked;
+    public Quantum.QEnum32<MachineActivity> Activity;
+    public Int32 TicksInRun;
+    public Int32 TicksInSetup;
+    public Int32 TicksBlocked;
+    public Int32 TicksIdle;
+    public override Boolean AddToEntity(FrameBase f, EntityRef entity, in PrototypeMaterializationContext context) {
+      Quantum.Machine component = default;
+      Materialize((Frame)f, ref component, in context);
+      return f.Set(entity, component) == SetResult.ComponentAdded;
+    }
+    public void Materialize(Frame frame, ref Quantum.Machine result, in PrototypeMaterializationContext context = default) {
+      result.MachineIndex = this.MachineIndex;
+      result.ProcessTimeTicks = this.ProcessTimeTicks;
+      result.SetupTimeTicks = this.SetupTimeTicks;
+      result.SetUpFor = this.SetUpFor;
+      result.SetupTowards = this.SetupTowards;
+      result.SetupProgressTicks = this.SetupProgressTicks;
+      result.SetupAdvancedOnTick = this.SetupAdvancedOnTick;
+      PrototypeValidator.FindMapEntity(this.Tote, in context, out result.Tote);
+      result.InRun = this.InRun;
+      result.RunElapsedTicks = this.RunElapsedTicks;
+      result.RunLengthTicks = this.RunLengthTicks;
+      result.Blocked = this.Blocked;
+      result.Activity = this.Activity;
+      result.TicksInRun = this.TicksInRun;
+      result.TicksInSetup = this.TicksInSetup;
+      result.TicksBlocked = this.TicksBlocked;
+      result.TicksIdle = this.TicksIdle;
+    }
+  }
+  [System.SerializableAttribute()]
+  [Quantum.Prototypes.Prototype(typeof(Quantum.Order))]
+  public unsafe partial class OrderPrototype : ComponentPrototype<Quantum.Order> {
+    public Int32 ScheduleIndex;
+    public Int32 PartType;
+    public Int32 BaseQuantity;
+    public Int32 Quantity;
+    public Int32 Filled;
+    public Int32 ArrivalTick;
+    public Int32 DueTick;
+    public Int32 CancelTick;
+    public Int64 PricePerPartCents;
+    public Quantum.QEnum32<OrderStatus> Status;
+    public Int32 ClosedTick;
+    public Int64 PaidCents;
+    public QBoolean PaidLate;
+    partial void MaterializeUser(Frame frame, ref Quantum.Order result, in PrototypeMaterializationContext context);
+    public override Boolean AddToEntity(FrameBase f, EntityRef entity, in PrototypeMaterializationContext context) {
+      Quantum.Order component = default;
+      Materialize((Frame)f, ref component, in context);
+      return f.Set(entity, component) == SetResult.ComponentAdded;
+    }
+    public void Materialize(Frame frame, ref Quantum.Order result, in PrototypeMaterializationContext context = default) {
+      result.ScheduleIndex = this.ScheduleIndex;
+      result.PartType = this.PartType;
+      result.BaseQuantity = this.BaseQuantity;
+      result.Quantity = this.Quantity;
+      result.Filled = this.Filled;
+      result.ArrivalTick = this.ArrivalTick;
+      result.DueTick = this.DueTick;
+      result.CancelTick = this.CancelTick;
+      result.PricePerPartCents = this.PricePerPartCents;
+      result.Status = this.Status;
+      result.ClosedTick = this.ClosedTick;
+      result.PaidCents = this.PaidCents;
+      result.PaidLate = this.PaidLate;
+      MaterializeUser(frame, ref result, in context);
+    }
+  }
+  [System.SerializableAttribute()]
+  [Quantum.Prototypes.Prototype(typeof(Quantum.Rack))]
+  public unsafe partial class RackPrototype : ComponentPrototype<Quantum.Rack> {
+    public Int32 PartType;
+    partial void MaterializeUser(Frame frame, ref Quantum.Rack result, in PrototypeMaterializationContext context);
+    public override Boolean AddToEntity(FrameBase f, EntityRef entity, in PrototypeMaterializationContext context) {
+      Quantum.Rack component = default;
+      Materialize((Frame)f, ref component, in context);
+      return f.Set(entity, component) == SetResult.ComponentAdded;
+    }
+    public void Materialize(Frame frame, ref Quantum.Rack result, in PrototypeMaterializationContext context = default) {
+      result.PartType = this.PartType;
+      MaterializeUser(frame, ref result, in context);
+    }
+  }
+  [System.SerializableAttribute()]
+  [Quantum.Prototypes.Prototype(typeof(Quantum.ShiftMoney))]
+  public unsafe partial class ShiftMoneyPrototype : StructPrototype {
+    public Int64 SalesCents;
+    public Int64 RawMaterialReleasedCents;
+    public Int64 RawMaterialSoldCents;
+    public Int64 WorkerTicks;
+    public Int64 PowerTicks;
+    public Int64 InventoryPartTicks;
+    public Int64 ThroughputCents;
+    public Int64 WageCents;
+    public Int64 PowerCents;
+    public Int64 CarryingCostCents;
+    public Int64 OperatingExpenseCents;
+    public Int64 WriteOffCents;
+    public Int64 NetProfitCents;
+    partial void MaterializeUser(Frame frame, ref Quantum.ShiftMoney result, in PrototypeMaterializationContext context);
+    public void Materialize(Frame frame, ref Quantum.ShiftMoney result, in PrototypeMaterializationContext context = default) {
+      result.SalesCents = this.SalesCents;
+      result.RawMaterialReleasedCents = this.RawMaterialReleasedCents;
+      result.RawMaterialSoldCents = this.RawMaterialSoldCents;
+      result.WorkerTicks = this.WorkerTicks;
+      result.PowerTicks = this.PowerTicks;
+      result.InventoryPartTicks = this.InventoryPartTicks;
+      result.ThroughputCents = this.ThroughputCents;
+      result.WageCents = this.WageCents;
+      result.PowerCents = this.PowerCents;
+      result.CarryingCostCents = this.CarryingCostCents;
+      result.OperatingExpenseCents = this.OperatingExpenseCents;
+      result.WriteOffCents = this.WriteOffCents;
+      result.NetProfitCents = this.NetProfitCents;
+      MaterializeUser(frame, ref result, in context);
+    }
+  }
+  [System.SerializableAttribute()]
+  [Quantum.Prototypes.Prototype(typeof(Quantum.ShiftTally))]
+  public unsafe partial class ShiftTallyPrototype : StructPrototype {
+    public Int32 PartsReleased;
+    public Int32 PartsShipped;
+    public Int32 PartsSold;
+    public Int32 PartsInInventory;
+    public Int32 PartsInTotes;
+    public Int32 PartsAtDock;
+    public Int32 OrdersCompleted;
+    public Int32 OrdersCompletedLate;
+    public Int32 OrdersCancelled;
+    public Int32 OrdersOpen;
+    partial void MaterializeUser(Frame frame, ref Quantum.ShiftTally result, in PrototypeMaterializationContext context);
+    public void Materialize(Frame frame, ref Quantum.ShiftTally result, in PrototypeMaterializationContext context = default) {
+      result.PartsReleased = this.PartsReleased;
+      result.PartsShipped = this.PartsShipped;
+      result.PartsSold = this.PartsSold;
+      result.PartsInInventory = this.PartsInInventory;
+      result.PartsInTotes = this.PartsInTotes;
+      result.PartsAtDock = this.PartsAtDock;
+      result.OrdersCompleted = this.OrdersCompleted;
+      result.OrdersCompletedLate = this.OrdersCompletedLate;
+      result.OrdersCancelled = this.OrdersCancelled;
+      result.OrdersOpen = this.OrdersOpen;
+      MaterializeUser(frame, ref result, in context);
+    }
+  }
+  [System.SerializableAttribute()]
+  [Quantum.Prototypes.Prototype(typeof(Quantum.Station))]
+  public unsafe partial class StationPrototype : ComponentPrototype<Quantum.Station> {
+    public Quantum.QEnum32<StationKind> Kind;
+    public Int32 SpecIndex;
+    public FPVector2 HalfSize;
+    public FPVector2 Front;
+    partial void MaterializeUser(Frame frame, ref Quantum.Station result, in PrototypeMaterializationContext context);
+    public override Boolean AddToEntity(FrameBase f, EntityRef entity, in PrototypeMaterializationContext context) {
+      Quantum.Station component = default;
+      Materialize((Frame)f, ref component, in context);
+      return f.Set(entity, component) == SetResult.ComponentAdded;
+    }
+    public void Materialize(Frame frame, ref Quantum.Station result, in PrototypeMaterializationContext context = default) {
+      result.Kind = this.Kind;
+      result.SpecIndex = this.SpecIndex;
+      result.HalfSize = this.HalfSize;
+      result.Front = this.Front;
+      MaterializeUser(frame, ref result, in context);
+    }
+  }
+  [System.SerializableAttribute()]
+  [Quantum.Prototypes.Prototype(typeof(Quantum.Tote))]
+  public unsafe class TotePrototype : ComponentPrototype<Quantum.Tote> {
+    public Int32 PartType;
+    public Int32 PartCount;
+    public Int32 RouteStepsDone;
+    public Quantum.QEnum32<TotePlace> Place;
+    public MapEntityId Holder;
+    public override Boolean AddToEntity(FrameBase f, EntityRef entity, in PrototypeMaterializationContext context) {
+      Quantum.Tote component = default;
+      Materialize((Frame)f, ref component, in context);
+      return f.Set(entity, component) == SetResult.ComponentAdded;
+    }
+    public void Materialize(Frame frame, ref Quantum.Tote result, in PrototypeMaterializationContext context = default) {
+      result.PartType = this.PartType;
+      result.PartCount = this.PartCount;
+      result.RouteStepsDone = this.RouteStepsDone;
+      result.Place = this.Place;
+      PrototypeValidator.FindMapEntity(this.Holder, in context, out result.Holder);
+    }
+  }
+  [System.SerializableAttribute()]
+  [Quantum.Prototypes.Prototype(typeof(Quantum.Worker))]
+  public unsafe class WorkerPrototype : ComponentPrototype<Quantum.Worker> {
+    public PlayerRef Player;
+    public FPVector2 Facing;
+    public MapEntityId Tote;
+    public MapEntityId Target;
+    public Int32 DashTicksLeft;
+    public Int32 DashCooldownTicksLeft;
+    public QBoolean IsSettingUp;
+    public override Boolean AddToEntity(FrameBase f, EntityRef entity, in PrototypeMaterializationContext context) {
+      Quantum.Worker component = default;
+      Materialize((Frame)f, ref component, in context);
+      return f.Set(entity, component) == SetResult.ComponentAdded;
+    }
+    public void Materialize(Frame frame, ref Quantum.Worker result, in PrototypeMaterializationContext context = default) {
+      result.Player = this.Player;
+      result.Facing = this.Facing;
+      PrototypeValidator.FindMapEntity(this.Tote, in context, out result.Tote);
+      PrototypeValidator.FindMapEntity(this.Target, in context, out result.Target);
+      result.DashTicksLeft = this.DashTicksLeft;
+      result.DashCooldownTicksLeft = this.DashCooldownTicksLeft;
+      result.IsSettingUp = this.IsSettingUp;
     }
   }
 }

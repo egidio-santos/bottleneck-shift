@@ -1,0 +1,22 @@
+enum OrderStatus {
+  Upcoming,
+  Open,
+  Paid,
+  Cancelled
+}
+
+component Order {
+  Int32 ScheduleIndex;
+  Int32 PartType;
+  Int32 BaseQuantity;
+  Int32 Quantity;
+  Int32 Filled;
+  Int32 ArrivalTick;
+  Int32 DueTick;
+  Int32 CancelTick;
+  Int64 PricePerPartCents;
+  OrderStatus Status;
+  Int32 ClosedTick;
+  Int64 PaidCents;
+  Boolean PaidLate;
+}

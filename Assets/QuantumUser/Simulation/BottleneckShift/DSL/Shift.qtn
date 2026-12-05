@@ -1,0 +1,91 @@
+#pragma max_players 4
+#define MaxPartTypes 4
+
+input {
+  FPVector2 Move;
+  button Carry;
+  button Use;
+  button Dash;
+  button Start;
+}
+
+enum ShiftPhase {
+  Lobby,
+  Running,
+  Ended
+}
+
+enum RefusalReason {
+  ToteAtLimit,
+  OtherPartType,
+  PartsNotRaw,
+  NotAtThisStep,
+  PartsUnfinished,
+  NoRoomToSetDown,
+  MachineInRun,
+  MachineBlocked,
+  NoToteOnMachine
+}
+
+struct ShiftMoney {
+  Int64 SalesCents;
+  Int64 RawMaterialReleasedCents;
+  Int64 RawMaterialSoldCents;
+  Int64 WorkerTicks;
+  Int64 PowerTicks;
+  Int64 InventoryPartTicks;
+  Int64 ThroughputCents;
+  Int64 WageCents;
+  Int64 PowerCents;
+  Int64 CarryingCostCents;
+  Int64 OperatingExpenseCents;
+  Int64 WriteOffCents;
+  Int64 NetProfitCents;
+}
+
+struct ShiftTally {
+  Int32 PartsReleased;
+  Int32 PartsShipped;
+  Int32 PartsSold;
+  Int32 PartsInInventory;
+  Int32 PartsInTotes;
+  Int32 PartsAtDock;
+  Int32 OrdersCompleted;
+  Int32 OrdersCompletedLate;
+  Int32 OrdersCancelled;
+  Int32 OrdersOpen;
+}
+
+global {
+  ShiftPhase Phase;
+  Int32 ClockTicks;
+  Int32 ShiftLengthTicks;
+  Int32 WorkersAtStart;
+  Int32 JoinedPlayers;
+  ShiftMoney Money;
+  ShiftTally Tally;
+  array<Int32>[MaxPartTypes] DockSurplus;
+  Int64 ProfitTargetCents;
+  Boolean ProfitTargetReached;
+  entity_ref Bottleneck;
+}
+
+event ShiftPhaseChanged {
+  ShiftPhase Phase;
+}
+
+event OrderPaid {
+  entity_ref Order;
+  Int64 AmountCents;
+  Boolean Late;
+}
+
+event OrderCancelled {
+  entity_ref Order;
+}
+
+event ActionRefused {
+  entity_ref Worker;
+  entity_ref Target;
+  RefusalReason Reason;
+}

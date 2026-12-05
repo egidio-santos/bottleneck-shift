@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7d8d96b8fe967064799119199198b7ba, type: 3}
+  m_Name: Workers
+  m_EditorClassIdentifier: Quantum.Simulation::Quantum.WorkerConfig
+  Identifier:
+    Path: QuantumUser/Resources/BottleneckShift/Workers
+    Guid:
+      Value: 447711104672834198
+  Radius:
+    RawValue: 22938
+  Mass:
+    RawValue: 65536
+  Speed:
+    RawValue: 262144
+  DashSpeed:
+    RawValue: 655360
+  DashSeconds:
+    RawValue: 9830
+  DashCooldownSeconds:
+    RawValue: 49152
+  Reach:
+    RawValue: 55706
+  FacingConeCos:
+    RawValue: 32768
+  CarryOffset:
+    RawValue: 32768
+  SetDownGap:
+    RawValue: 3277
+  View:
+    Id:
+      Value: 0

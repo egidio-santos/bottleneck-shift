@@ -49,8 +49,50 @@ namespace Quantum {
   using RuntimeInitializeOnLoadMethodAttribute = UnityEngine.RuntimeInitializeOnLoadMethodAttribute;
   #endif //;
   
+  public enum MachineActivity : int {
+    Idle,
+    Setup,
+    Run,
+    Blocked,
+  }
+  public enum OrderStatus : int {
+    Upcoming,
+    Open,
+    Paid,
+    Cancelled,
+  }
+  public enum RefusalReason : int {
+    ToteAtLimit,
+    OtherPartType,
+    PartsNotRaw,
+    NotAtThisStep,
+    PartsUnfinished,
+    NoRoomToSetDown,
+    MachineInRun,
+    MachineBlocked,
+    NoToteOnMachine,
+  }
+  public enum ShiftPhase : int {
+    Lobby,
+    Running,
+    Ended,
+  }
+  public enum StationKind : int {
+    Rack,
+    Machine,
+    Dock,
+  }
+  public enum TotePlace : int {
+    Floor,
+    Carried,
+    OnMachine,
+  }
   [System.FlagsAttribute()]
   public enum InputButtons : int {
+    Carry = 1 << 0,
+    Use = 1 << 1,
+    Dash = 1 << 2,
+    Start = 1 << 3,
   }
   public static unsafe partial class FlagsExtensions {
     public static Boolean IsFlagSet(this InputButtons self, InputButtons flag) {
@@ -65,36 +107,182 @@ namespace Quantum {
   }
   [StructLayout(LayoutKind.Explicit)]
   public unsafe partial struct Input {
-    public const Int32 SIZE = 4;
-    public const Int32 ALIGNMENT = 4;
+    public const Int32 SIZE = 64;
+    public const Int32 ALIGNMENT = 8;
+    [FieldOffset(48)]
+    public FPVector2 Move;
     [FieldOffset(0)]
-    private fixed Byte _alignment_padding_[4];
+    public Button Carry;
+    [FieldOffset(36)]
+    public Button Use;
+    [FieldOffset(12)]
+    public Button Dash;
+    [FieldOffset(24)]
+    public Button Start;
     public override readonly Int32 GetHashCode() {
       unchecked { 
         var hash = 19249;
+        hash = hash * 31 + Move.GetHashCode();
+        hash = hash * 31 + Carry.GetHashCode();
+        hash = hash * 31 + Use.GetHashCode();
+        hash = hash * 31 + Dash.GetHashCode();
+        hash = hash * 31 + Start.GetHashCode();
         return hash;
       }
     }
     static partial void SerializeCodeGen(void* ptr, FrameSerializer serializer) {
       var p = (Input*)ptr;
+      Button.Serialize(&p->Carry, serializer);
+      Button.Serialize(&p->Dash, serializer);
+      Button.Serialize(&p->Start, serializer);
+      Button.Serialize(&p->Use, serializer);
+      FPVector2.Serialize(&p->Move, serializer);
     }
     static partial void GetMaxCountCodeGen(ref int maxCount) {
-      maxCount = 6;
+      maxCount = 4;
     }
     public Boolean IsDown(InputButtons button) {
       switch (button) {
+        case InputButtons.Carry: return Carry.IsDown;
+        case InputButtons.Use: return Use.IsDown;
+        case InputButtons.Dash: return Dash.IsDown;
+        case InputButtons.Start: return Start.IsDown;
         default: return false;
       }
     }
     public Boolean WasPressed(InputButtons button) {
       switch (button) {
+        case InputButtons.Carry: return Carry.WasPressed;
+        case InputButtons.Use: return Use.WasPressed;
+        case InputButtons.Dash: return Dash.WasPressed;
+        case InputButtons.Start: return Start.WasPressed;
         default: return false;
       }
     }
   }
   [StructLayout(LayoutKind.Explicit)]
+  public unsafe partial struct ShiftMoney {
+    public const Int32 SIZE = 104;
+    public const Int32 ALIGNMENT = 8;
+    [FieldOffset(64)]
+    public Int64 SalesCents;
+    [FieldOffset(48)]
+    public Int64 RawMaterialReleasedCents;
+    [FieldOffset(56)]
+    public Int64 RawMaterialSoldCents;
+    [FieldOffset(88)]
+    public Int64 WorkerTicks;
+    [FieldOffset(40)]
+    public Int64 PowerTicks;
+    [FieldOffset(8)]
+    public Int64 InventoryPartTicks;
+    [FieldOffset(72)]
+    public Int64 ThroughputCents;
+    [FieldOffset(80)]
+    public Int64 WageCents;
+    [FieldOffset(32)]
+    public Int64 PowerCents;
+    [FieldOffset(0)]
+    public Int64 CarryingCostCents;
+    [FieldOffset(24)]
+    public Int64 OperatingExpenseCents;
+    [FieldOffset(96)]
+    public Int64 WriteOffCents;
+    [FieldOffset(16)]
+    public Int64 NetProfitCents;
+    public override readonly Int32 GetHashCode() {
+      unchecked { 
+        var hash = 8009;
+        hash = hash * 31 + SalesCents.GetHashCode();
+        hash = hash * 31 + RawMaterialReleasedCents.GetHashCode();
+        hash = hash * 31 + RawMaterialSoldCents.GetHashCode();
+        hash = hash * 31 + WorkerTicks.GetHashCode();
+        hash = hash * 31 + PowerTicks.GetHashCode();
+        hash = hash * 31 + InventoryPartTicks.GetHashCode();
+        hash = hash * 31 + ThroughputCents.GetHashCode();
+        hash = hash * 31 + WageCents.GetHashCode();
+        hash = hash * 31 + PowerCents.GetHashCode();
+        hash = hash * 31 + CarryingCostCents.GetHashCode();
+        hash = hash * 31 + OperatingExpenseCents.GetHashCode();
+        hash = hash * 31 + WriteOffCents.GetHashCode();
+        hash = hash * 31 + NetProfitCents.GetHashCode();
+        return hash;
+      }
+    }
+    public static void Serialize(void* ptr, FrameSerializer serializer) {
+      var p = (ShiftMoney*)ptr;
+      serializer.Stream.Serialize(&p->CarryingCostCents);
+      serializer.Stream.Serialize(&p->InventoryPartTicks);
+      serializer.Stream.Serialize(&p->NetProfitCents);
+      serializer.Stream.Serialize(&p->OperatingExpenseCents);
+      serializer.Stream.Serialize(&p->PowerCents);
+      serializer.Stream.Serialize(&p->PowerTicks);
+      serializer.Stream.Serialize(&p->RawMaterialReleasedCents);
+      serializer.Stream.Serialize(&p->RawMaterialSoldCents);
+      serializer.Stream.Serialize(&p->SalesCents);
+      serializer.Stream.Serialize(&p->ThroughputCents);
+      serializer.Stream.Serialize(&p->WageCents);
+      serializer.Stream.Serialize(&p->WorkerTicks);
+      serializer.Stream.Serialize(&p->WriteOffCents);
+    }
+  }
+  [StructLayout(LayoutKind.Explicit)]
+  public unsafe partial struct ShiftTally {
+    public const Int32 SIZE = 40;
+    public const Int32 ALIGNMENT = 4;
+    [FieldOffset(28)]
+    public Int32 PartsReleased;
+    [FieldOffset(32)]
+    public Int32 PartsShipped;
+    [FieldOffset(36)]
+    public Int32 PartsSold;
+    [FieldOffset(20)]
+    public Int32 PartsInInventory;
+    [FieldOffset(24)]
+    public Int32 PartsInTotes;
+    [FieldOffset(16)]
+    public Int32 PartsAtDock;
+    [FieldOffset(4)]
+    public Int32 OrdersCompleted;
+    [FieldOffset(8)]
+    public Int32 OrdersCompletedLate;
+    [FieldOffset(0)]
+    public Int32 OrdersCancelled;
+    [FieldOffset(12)]
+    public Int32 OrdersOpen;
+    public override readonly Int32 GetHashCode() {
+      unchecked { 
+        var hash = 11593;
+        hash = hash * 31 + PartsReleased.GetHashCode();
+        hash = hash * 31 + PartsShipped.GetHashCode();
+        hash = hash * 31 + PartsSold.GetHashCode();
+        hash = hash * 31 + PartsInInventory.GetHashCode();
+        hash = hash * 31 + PartsInTotes.GetHashCode();
+        hash = hash * 31 + PartsAtDock.GetHashCode();
+        hash = hash * 31 + OrdersCompleted.GetHashCode();
+        hash = hash * 31 + OrdersCompletedLate.GetHashCode();
+        hash = hash * 31 + OrdersCancelled.GetHashCode();
+        hash = hash * 31 + OrdersOpen.GetHashCode();
+        return hash;
+      }
+    }
+    public static void Serialize(void* ptr, FrameSerializer serializer) {
+      var p = (ShiftTally*)ptr;
+      serializer.Stream.Serialize(&p->OrdersCancelled);
+      serializer.Stream.Serialize(&p->OrdersCompleted);
+      serializer.Stream.Serialize(&p->OrdersCompletedLate);
+      serializer.Stream.Serialize(&p->OrdersOpen);
+      serializer.Stream.Serialize(&p->PartsAtDock);
+      serializer.Stream.Serialize(&p->PartsInInventory);
+      serializer.Stream.Serialize(&p->PartsInTotes);
+      serializer.Stream.Serialize(&p->PartsReleased);
+      serializer.Stream.Serialize(&p->PartsShipped);
+      serializer.Stream.Serialize(&p->PartsSold);
+    }
+  }
+  [StructLayout(LayoutKind.Explicit)]
   public unsafe partial struct _globals_ {
-    public const Int32 SIZE = 720;
+    public const Int32 SIZE = 1152;
     public const Int32 ALIGNMENT = 8;
     [FieldOffset(0)]
     public Int32 PlayerConnectedCount;
@@ -123,13 +311,35 @@ namespace Quantum {
     [FieldOffset(680)]
     public FP GameTimeScale;
     [FieldOffset(688)]
-    [FramePrinter.FixedArrayAttribute(typeof(Input), 6)]
-    private fixed Byte _input_[24];
-    [FieldOffset(712)]
-    public BitSet6 PlayerLastConnectionState;
+    [FramePrinter.FixedArrayAttribute(typeof(Input), 4)]
+    private fixed Byte _input_[256];
+    [FieldOffset(944)]
+    public BitSet4 PlayerLastConnectionState;
+    [FieldOffset(988)]
+    public ShiftPhase Phase;
+    [FieldOffset(952)]
+    public Int32 ClockTicks;
+    [FieldOffset(976)]
+    public Int32 ShiftLengthTicks;
+    [FieldOffset(980)]
+    public Int32 WorkersAtStart;
+    [FieldOffset(972)]
+    public Int32 JoinedPlayers;
+    [FieldOffset(1048)]
+    public ShiftMoney Money;
+    [FieldOffset(1008)]
+    public ShiftTally Tally;
+    [FieldOffset(956)]
+    public fixed Int32 DockSurplus[4];
+    [FieldOffset(1000)]
+    public Int64 ProfitTargetCents;
+    [FieldOffset(984)]
+    public QBoolean ProfitTargetReached;
+    [FieldOffset(992)]
+    public EntityRef Bottleneck;
     public readonly FixedArray<Input> input {
       get {
-        fixed (byte* p = _input_) { return new FixedArray<Input>(p, 4, 6); }
+        fixed (byte* p = _input_) { return new FixedArray<Input>(p, 64, 4); }
       }
     }
     public override readonly Int32 GetHashCode() {
@@ -150,6 +360,17 @@ namespace Quantum {
         hash = hash * 31 + GameTimeScale.GetHashCode();
         hash = hash * 31 + HashCodeUtils.GetArrayHashCode(input);
         hash = hash * 31 + PlayerLastConnectionState.GetHashCode();
+        hash = hash * 31 + (Int32)Phase;
+        hash = hash * 31 + ClockTicks.GetHashCode();
+        hash = hash * 31 + ShiftLengthTicks.GetHashCode();
+        hash = hash * 31 + WorkersAtStart.GetHashCode();
+        hash = hash * 31 + JoinedPlayers.GetHashCode();
+        hash = hash * 31 + Money.GetHashCode();
+        hash = hash * 31 + Tally.GetHashCode();
+        fixed (Int32* p = DockSurplus) hash = hash * 31 + HashCodeUtils.GetArrayHashCode(p, 4);
+        hash = hash * 31 + ProfitTargetCents.GetHashCode();
+        hash = hash * 31 + ProfitTargetReached.GetHashCode();
+        hash = hash * 31 + Bottleneck.GetHashCode();
         return hash;
       }
     }
@@ -169,17 +390,339 @@ namespace Quantum {
       FP.Serialize(&p->GameTickAtFrameStart, serializer);
       FP.Serialize(&p->GameTimeScale, serializer);
       FixedArray.Serialize(p->input, serializer, Statics.SerializeInput);
-      Quantum.BitSet6.Serialize(&p->PlayerLastConnectionState, serializer);
+      Quantum.BitSet4.Serialize(&p->PlayerLastConnectionState, serializer);
+      serializer.Stream.Serialize(&p->ClockTicks);
+      serializer.Stream.SerializeBuffer(&p->DockSurplus[0], 4);
+      serializer.Stream.Serialize(&p->JoinedPlayers);
+      serializer.Stream.Serialize(&p->ShiftLengthTicks);
+      serializer.Stream.Serialize(&p->WorkersAtStart);
+      QBoolean.Serialize(&p->ProfitTargetReached, serializer);
+      serializer.Stream.Serialize((Int32*)&p->Phase);
+      EntityRef.Serialize(&p->Bottleneck, serializer);
+      serializer.Stream.Serialize(&p->ProfitTargetCents);
+      Quantum.ShiftTally.Serialize(&p->Tally, serializer);
+      Quantum.ShiftMoney.Serialize(&p->Money, serializer);
+    }
+  }
+  [StructLayout(LayoutKind.Explicit)]
+  public unsafe partial struct Dock : Quantum.IComponent {
+    public const Int32 SIZE = 4;
+    public const Int32 ALIGNMENT = 4;
+    [FieldOffset(0)]
+    private fixed Byte _alignment_padding_[4];
+    public override readonly Int32 GetHashCode() {
+      unchecked { 
+        var hash = 11027;
+        return hash;
+      }
+    }
+    public static void Serialize(void* ptr, FrameSerializer serializer) {
+      var p = (Dock*)ptr;
+    }
+  }
+  [StructLayout(LayoutKind.Explicit)]
+  public unsafe partial struct FloorEdge : Quantum.IComponent {
+    public const Int32 SIZE = 4;
+    public const Int32 ALIGNMENT = 4;
+    [FieldOffset(0)]
+    private fixed Byte _alignment_padding_[4];
+    public override readonly Int32 GetHashCode() {
+      unchecked { 
+        var hash = 6857;
+        return hash;
+      }
+    }
+    public static void Serialize(void* ptr, FrameSerializer serializer) {
+      var p = (FloorEdge*)ptr;
+    }
+  }
+  [StructLayout(LayoutKind.Explicit)]
+  public unsafe partial struct Machine : Quantum.IComponent {
+    public const Int32 SIZE = 72;
+    public const Int32 ALIGNMENT = 8;
+    [FieldOffset(0)]
+    public Int32 MachineIndex;
+    [FieldOffset(4)]
+    public Int32 ProcessTimeTicks;
+    [FieldOffset(28)]
+    public Int32 SetupTimeTicks;
+    [FieldOffset(16)]
+    public Int32 SetUpFor;
+    [FieldOffset(32)]
+    public Int32 SetupTowards;
+    [FieldOffset(24)]
+    public Int32 SetupProgressTicks;
+    [FieldOffset(20)]
+    public Int32 SetupAdvancedOnTick;
+    [FieldOffset(64)]
+    public EntityRef Tote;
+    [FieldOffset(60)]
+    public QBoolean InRun;
+    [FieldOffset(8)]
+    public Int32 RunElapsedTicks;
+    [FieldOffset(12)]
+    public Int32 RunLengthTicks;
+    [FieldOffset(56)]
+    public QBoolean Blocked;
+    [FieldOffset(52)]
+    public MachineActivity Activity;
+    [FieldOffset(44)]
+    public Int32 TicksInRun;
+    [FieldOffset(48)]
+    public Int32 TicksInSetup;
+    [FieldOffset(36)]
+    public Int32 TicksBlocked;
+    [FieldOffset(40)]
+    public Int32 TicksIdle;
+    public override readonly Int32 GetHashCode() {
+      unchecked { 
+        var hash = 17389;
+        hash = hash * 31 + MachineIndex.GetHashCode();
+        hash = hash * 31 + ProcessTimeTicks.GetHashCode();
+        hash = hash * 31 + SetupTimeTicks.GetHashCode();
+        hash = hash * 31 + SetUpFor.GetHashCode();
+        hash = hash * 31 + SetupTowards.GetHashCode();
+        hash = hash * 31 + SetupProgressTicks.GetHashCode();
+        hash = hash * 31 + SetupAdvancedOnTick.GetHashCode();
+        hash = hash * 31 + Tote.GetHashCode();
+        hash = hash * 31 + InRun.GetHashCode();
+        hash = hash * 31 + RunElapsedTicks.GetHashCode();
+        hash = hash * 31 + RunLengthTicks.GetHashCode();
+        hash = hash * 31 + Blocked.GetHashCode();
+        hash = hash * 31 + (Int32)Activity;
+        hash = hash * 31 + TicksInRun.GetHashCode();
+        hash = hash * 31 + TicksInSetup.GetHashCode();
+        hash = hash * 31 + TicksBlocked.GetHashCode();
+        hash = hash * 31 + TicksIdle.GetHashCode();
+        return hash;
+      }
+    }
+    public static void Serialize(void* ptr, FrameSerializer serializer) {
+      var p = (Machine*)ptr;
+      serializer.Stream.Serialize(&p->MachineIndex);
+      serializer.Stream.Serialize(&p->ProcessTimeTicks);
+      serializer.Stream.Serialize(&p->RunElapsedTicks);
+      serializer.Stream.Serialize(&p->RunLengthTicks);
+      serializer.Stream.Serialize(&p->SetUpFor);
+      serializer.Stream.Serialize(&p->SetupAdvancedOnTick);
+      serializer.Stream.Serialize(&p->SetupProgressTicks);
+      serializer.Stream.Serialize(&p->SetupTimeTicks);
+      serializer.Stream.Serialize(&p->SetupTowards);
+      serializer.Stream.Serialize(&p->TicksBlocked);
+      serializer.Stream.Serialize(&p->TicksIdle);
+      serializer.Stream.Serialize(&p->TicksInRun);
+      serializer.Stream.Serialize(&p->TicksInSetup);
+      serializer.Stream.Serialize((Int32*)&p->Activity);
+      QBoolean.Serialize(&p->Blocked, serializer);
+      QBoolean.Serialize(&p->InRun, serializer);
+      EntityRef.Serialize(&p->Tote, serializer);
+    }
+  }
+  [StructLayout(LayoutKind.Explicit)]
+  public unsafe partial struct Order : Quantum.IComponent {
+    public const Int32 SIZE = 64;
+    public const Int32 ALIGNMENT = 8;
+    [FieldOffset(32)]
+    public Int32 ScheduleIndex;
+    [FieldOffset(24)]
+    public Int32 PartType;
+    [FieldOffset(4)]
+    public Int32 BaseQuantity;
+    [FieldOffset(28)]
+    public Int32 Quantity;
+    [FieldOffset(20)]
+    public Int32 Filled;
+    [FieldOffset(0)]
+    public Int32 ArrivalTick;
+    [FieldOffset(16)]
+    public Int32 DueTick;
+    [FieldOffset(8)]
+    public Int32 CancelTick;
+    [FieldOffset(56)]
+    public Int64 PricePerPartCents;
+    [FieldOffset(36)]
+    public OrderStatus Status;
+    [FieldOffset(12)]
+    public Int32 ClosedTick;
+    [FieldOffset(48)]
+    public Int64 PaidCents;
+    [FieldOffset(40)]
+    public QBoolean PaidLate;
+    public override readonly Int32 GetHashCode() {
+      unchecked { 
+        var hash = 6133;
+        hash = hash * 31 + ScheduleIndex.GetHashCode();
+        hash = hash * 31 + PartType.GetHashCode();
+        hash = hash * 31 + BaseQuantity.GetHashCode();
+        hash = hash * 31 + Quantity.GetHashCode();
+        hash = hash * 31 + Filled.GetHashCode();
+        hash = hash * 31 + ArrivalTick.GetHashCode();
+        hash = hash * 31 + DueTick.GetHashCode();
+        hash = hash * 31 + CancelTick.GetHashCode();
+        hash = hash * 31 + PricePerPartCents.GetHashCode();
+        hash = hash * 31 + (Int32)Status;
+        hash = hash * 31 + ClosedTick.GetHashCode();
+        hash = hash * 31 + PaidCents.GetHashCode();
+        hash = hash * 31 + PaidLate.GetHashCode();
+        return hash;
+      }
+    }
+    public static void Serialize(void* ptr, FrameSerializer serializer) {
+      var p = (Order*)ptr;
+      serializer.Stream.Serialize(&p->ArrivalTick);
+      serializer.Stream.Serialize(&p->BaseQuantity);
+      serializer.Stream.Serialize(&p->CancelTick);
+      serializer.Stream.Serialize(&p->ClosedTick);
+      serializer.Stream.Serialize(&p->DueTick);
+      serializer.Stream.Serialize(&p->Filled);
+      serializer.Stream.Serialize(&p->PartType);
+      serializer.Stream.Serialize(&p->Quantity);
+      serializer.Stream.Serialize(&p->ScheduleIndex);
+      serializer.Stream.Serialize((Int32*)&p->Status);
+      QBoolean.Serialize(&p->PaidLate, serializer);
+      serializer.Stream.Serialize(&p->PaidCents);
+      serializer.Stream.Serialize(&p->PricePerPartCents);
+    }
+  }
+  [StructLayout(LayoutKind.Explicit)]
+  public unsafe partial struct Rack : Quantum.IComponent {
+    public const Int32 SIZE = 4;
+    public const Int32 ALIGNMENT = 4;
+    [FieldOffset(0)]
+    public Int32 PartType;
+    public override readonly Int32 GetHashCode() {
+      unchecked { 
+        var hash = 16633;
+        hash = hash * 31 + PartType.GetHashCode();
+        return hash;
+      }
+    }
+    public static void Serialize(void* ptr, FrameSerializer serializer) {
+      var p = (Rack*)ptr;
+      serializer.Stream.Serialize(&p->PartType);
+    }
+  }
+  [StructLayout(LayoutKind.Explicit)]
+  public unsafe partial struct Station : Quantum.IComponent {
+    public const Int32 SIZE = 40;
+    public const Int32 ALIGNMENT = 8;
+    [FieldOffset(4)]
+    public StationKind Kind;
+    [FieldOffset(0)]
+    public Int32 SpecIndex;
+    [FieldOffset(24)]
+    public FPVector2 HalfSize;
+    [FieldOffset(8)]
+    public FPVector2 Front;
+    public override readonly Int32 GetHashCode() {
+      unchecked { 
+        var hash = 4759;
+        hash = hash * 31 + (Int32)Kind;
+        hash = hash * 31 + SpecIndex.GetHashCode();
+        hash = hash * 31 + HalfSize.GetHashCode();
+        hash = hash * 31 + Front.GetHashCode();
+        return hash;
+      }
+    }
+    public static void Serialize(void* ptr, FrameSerializer serializer) {
+      var p = (Station*)ptr;
+      serializer.Stream.Serialize(&p->SpecIndex);
+      serializer.Stream.Serialize((Int32*)&p->Kind);
+      FPVector2.Serialize(&p->Front, serializer);
+      FPVector2.Serialize(&p->HalfSize, serializer);
+    }
+  }
+  [StructLayout(LayoutKind.Explicit)]
+  public unsafe partial struct Tote : Quantum.IComponent {
+    public const Int32 SIZE = 24;
+    public const Int32 ALIGNMENT = 8;
+    [FieldOffset(4)]
+    public Int32 PartType;
+    [FieldOffset(0)]
+    public Int32 PartCount;
+    [FieldOffset(8)]
+    public Int32 RouteStepsDone;
+    [FieldOffset(12)]
+    public TotePlace Place;
+    [FieldOffset(16)]
+    public EntityRef Holder;
+    public override readonly Int32 GetHashCode() {
+      unchecked { 
+        var hash = 8963;
+        hash = hash * 31 + PartType.GetHashCode();
+        hash = hash * 31 + PartCount.GetHashCode();
+        hash = hash * 31 + RouteStepsDone.GetHashCode();
+        hash = hash * 31 + (Int32)Place;
+        hash = hash * 31 + Holder.GetHashCode();
+        return hash;
+      }
+    }
+    public static void Serialize(void* ptr, FrameSerializer serializer) {
+      var p = (Tote*)ptr;
+      serializer.Stream.Serialize(&p->PartCount);
+      serializer.Stream.Serialize(&p->PartType);
+      serializer.Stream.Serialize(&p->RouteStepsDone);
+      serializer.Stream.Serialize((Int32*)&p->Place);
+      EntityRef.Serialize(&p->Holder, serializer);
+    }
+  }
+  [StructLayout(LayoutKind.Explicit)]
+  public unsafe partial struct Worker : Quantum.IComponent {
+    public const Int32 SIZE = 48;
+    public const Int32 ALIGNMENT = 8;
+    [FieldOffset(8)]
+    public PlayerRef Player;
+    [FieldOffset(32)]
+    public FPVector2 Facing;
+    [FieldOffset(24)]
+    public EntityRef Tote;
+    [FieldOffset(16)]
+    public EntityRef Target;
+    [FieldOffset(4)]
+    public Int32 DashTicksLeft;
+    [FieldOffset(0)]
+    public Int32 DashCooldownTicksLeft;
+    [FieldOffset(12)]
+    public QBoolean IsSettingUp;
+    public override readonly Int32 GetHashCode() {
+      unchecked { 
+        var hash = 467;
+        hash = hash * 31 + Player.GetHashCode();
+        hash = hash * 31 + Facing.GetHashCode();
+        hash = hash * 31 + Tote.GetHashCode();
+        hash = hash * 31 + Target.GetHashCode();
+        hash = hash * 31 + DashTicksLeft.GetHashCode();
+        hash = hash * 31 + DashCooldownTicksLeft.GetHashCode();
+        hash = hash * 31 + IsSettingUp.GetHashCode();
+        return hash;
+      }
+    }
+    public static void Serialize(void* ptr, FrameSerializer serializer) {
+      var p = (Worker*)ptr;
+      serializer.Stream.Serialize(&p->DashCooldownTicksLeft);
+      serializer.Stream.Serialize(&p->DashTicksLeft);
+      PlayerRef.Serialize(&p->Player, serializer);
+      QBoolean.Serialize(&p->IsSettingUp, serializer);
+      EntityRef.Serialize(&p->Target, serializer);
+      EntityRef.Serialize(&p->Tote, serializer);
+      FPVector2.Serialize(&p->Facing, serializer);
     }
   }
   unsafe partial class Constants {
+    public const Int32 MaxPartTypes = 4;
   }
   unsafe partial class FramePrinterPreserve {
     [Preserve()]
     private static void EnsureNotStripped_Core() {
       FramePrinter.EnsurePrimitiveNotStripped<CallbackFlags>();
       FramePrinter.EnsurePrimitiveNotStripped<Quantum.InputButtons>();
+      FramePrinter.EnsurePrimitiveNotStripped<Quantum.MachineActivity>();
+      FramePrinter.EnsurePrimitiveNotStripped<Quantum.OrderStatus>();
       FramePrinter.EnsurePrimitiveNotStripped<QueryOptions>();
+      FramePrinter.EnsurePrimitiveNotStripped<Quantum.RefusalReason>();
+      FramePrinter.EnsurePrimitiveNotStripped<Quantum.ShiftPhase>();
+      FramePrinter.EnsurePrimitiveNotStripped<Quantum.StationKind>();
+      FramePrinter.EnsurePrimitiveNotStripped<Quantum.TotePlace>();
     }
   }
   unsafe partial class Frame {
@@ -198,6 +741,11 @@ namespace Quantum {
     partial void SetPlayerInputCodeGen(PlayerRef player, Input input) {
       if ((int)player >= (int)_globals->input.Length) { throw new System.ArgumentOutOfRangeException("player"); }
       var i = _globals->input.GetPointer(player);
+      i->Move = input.Move;
+      i->Carry = i->Carry.Update(this.Number, input.Carry);
+      i->Use = i->Use.Update(this.Number, input.Use);
+      i->Dash = i->Dash.Update(this.Number, input.Dash);
+      i->Start = i->Start.Update(this.Number, input.Start);
     }
     public Input* GetPlayerInput(PlayerRef player) {
       if ((int)player >= (int)_globals->input.Length) { throw new System.ArgumentOutOfRangeException("player"); }
@@ -213,12 +761,16 @@ namespace Quantum {
     unsafe partial record FrameSignals {
       private ComponentSignals _componentSignals_CharacterController2D = CreateComponentSignals<CharacterController2D>(frame);
       private ComponentSignals _componentSignals_CharacterController3D = CreateComponentSignals<CharacterController3D>(frame);
+      private ComponentSignals _componentSignals_Dock = CreateComponentSignals<Quantum.Dock>(frame);
       private ComponentSignals _componentSignals_EntityGroup = CreateComponentSignals<EntityGroup>(frame);
+      private ComponentSignals _componentSignals_FloorEdge = CreateComponentSignals<Quantum.FloorEdge>(frame);
+      private ComponentSignals _componentSignals_Machine = CreateComponentSignals<Quantum.Machine>(frame);
       private ComponentSignals _componentSignals_MapEntityLink = CreateComponentSignals<MapEntityLink>(frame);
       private ComponentSignals _componentSignals_NavMeshAvoidanceAgent = CreateComponentSignals<NavMeshAvoidanceAgent>(frame);
       private ComponentSignals _componentSignals_NavMeshAvoidanceObstacle = CreateComponentSignals<NavMeshAvoidanceObstacle>(frame);
       private ComponentSignals _componentSignals_NavMeshPathfinder = CreateComponentSignals<NavMeshPathfinder>(frame);
       private ComponentSignals _componentSignals_NavMeshSteeringAgent = CreateComponentSignals<NavMeshSteeringAgent>(frame);
+      private ComponentSignals _componentSignals_Order = CreateComponentSignals<Quantum.Order>(frame);
       private ComponentSignals _componentSignals_PhysicsBody2D = CreateComponentSignals<PhysicsBody2D>(frame);
       private ComponentSignals _componentSignals_PhysicsBody3D = CreateComponentSignals<PhysicsBody3D>(frame);
       private ComponentSignals _componentSignals_PhysicsCallbacks2D = CreateComponentSignals<PhysicsCallbacks2D>(frame);
@@ -227,10 +779,14 @@ namespace Quantum {
       private ComponentSignals _componentSignals_PhysicsCollider3D = CreateComponentSignals<PhysicsCollider3D>(frame);
       private ComponentSignals _componentSignals_PhysicsJoints2D = CreateComponentSignals<PhysicsJoints2D>(frame);
       private ComponentSignals _componentSignals_PhysicsJoints3D = CreateComponentSignals<PhysicsJoints3D>(frame);
+      private ComponentSignals _componentSignals_Rack = CreateComponentSignals<Quantum.Rack>(frame);
+      private ComponentSignals _componentSignals_Station = CreateComponentSignals<Quantum.Station>(frame);
+      private ComponentSignals _componentSignals_Tote = CreateComponentSignals<Quantum.Tote>(frame);
       private ComponentSignals _componentSignals_Transform2D = CreateComponentSignals<Transform2D>(frame);
       private ComponentSignals _componentSignals_Transform2DVertical = CreateComponentSignals<Transform2DVertical>(frame);
       private ComponentSignals _componentSignals_Transform3D = CreateComponentSignals<Transform3D>(frame);
       private ComponentSignals _componentSignals_View = CreateComponentSignals<View>(frame);
+      private ComponentSignals _componentSignals_Worker = CreateComponentSignals<Quantum.Worker>(frame);
     }
   }
   unsafe partial class Statics {
@@ -244,9 +800,9 @@ namespace Quantum {
         registry.Register<Quantum.BitSet128>(Quantum.BitSet128.SIZE);
         registry.Register<Quantum.BitSet2048>(Quantum.BitSet2048.SIZE);
         registry.Register<Quantum.BitSet256>(Quantum.BitSet256.SIZE);
+        registry.Register<Quantum.BitSet4>(Quantum.BitSet4.SIZE);
         registry.Register<Quantum.BitSet4096>(Quantum.BitSet4096.SIZE);
         registry.Register<Quantum.BitSet512>(Quantum.BitSet512.SIZE);
-        registry.Register<Quantum.BitSet6>(Quantum.BitSet6.SIZE);
         registry.Register<Button>(Button.SIZE);
         registry.Register<CallbackFlags>(4);
         registry.Register<CharacterController2D>(CharacterController2D.SIZE);
@@ -257,6 +813,7 @@ namespace Quantum {
         registry.Register<ComponentTypeRef>(ComponentTypeRef.SIZE);
         registry.Register<DistanceJoint>(DistanceJoint.SIZE);
         registry.Register<DistanceJoint3D>(DistanceJoint3D.SIZE);
+        registry.Register<Quantum.Dock>(Quantum.Dock.SIZE);
         registry.Register<EntityGroup>(EntityGroup.SIZE);
         registry.Register<EntityPrototypeRef>(EntityPrototypeRef.SIZE);
         registry.Register<EntityRef>(EntityRef.SIZE);
@@ -269,6 +826,7 @@ namespace Quantum {
         registry.Register<FPQuaternion>(FPQuaternion.SIZE);
         registry.Register<FPVector2>(FPVector2.SIZE);
         registry.Register<FPVector3>(FPVector3.SIZE);
+        registry.Register<Quantum.FloorEdge>(Quantum.FloorEdge.SIZE);
         registry.Register<FrameMetaData>(FrameMetaData.SIZE);
         registry.Register<FrameTimer>(FrameTimer.SIZE);
         registry.Register<GameTimer>(GameTimer.SIZE);
@@ -286,6 +844,8 @@ namespace Quantum {
         registry.Register<Joint>(Joint.SIZE);
         registry.Register<Joint3D>(Joint3D.SIZE);
         registry.Register<LayerMask>(LayerMask.SIZE);
+        registry.Register<Quantum.Machine>(Quantum.Machine.SIZE);
+        registry.Register<Quantum.MachineActivity>(4);
         registry.Register<MapEntityId>(MapEntityId.SIZE);
         registry.Register<MapEntityLink>(MapEntityLink.SIZE);
         registry.Register<NavMeshAvoidanceAgent>(NavMeshAvoidanceAgent.SIZE);
@@ -297,6 +857,8 @@ namespace Quantum {
         registry.Register<NullableFPVector2>(NullableFPVector2.SIZE);
         registry.Register<NullableFPVector3>(NullableFPVector3.SIZE);
         registry.Register<NullableNonNegativeFP>(NullableNonNegativeFP.SIZE);
+        registry.Register<Quantum.Order>(Quantum.Order.SIZE);
+        registry.Register<Quantum.OrderStatus>(4);
         registry.Register<PhysicsBody2D>(PhysicsBody2D.SIZE);
         registry.Register<PhysicsBody3D>(PhysicsBody3D.SIZE);
         registry.Register<PhysicsCallbacks2D>(PhysicsCallbacks2D.SIZE);
@@ -315,14 +877,24 @@ namespace Quantum {
         registry.Register<Quantum.Ptr>(Quantum.Ptr.SIZE);
         registry.Register<QueryOptions>(2);
         registry.Register<RNGSession>(RNGSession.SIZE);
+        registry.Register<Quantum.Rack>(Quantum.Rack.SIZE);
+        registry.Register<Quantum.RefusalReason>(4);
         registry.Register<Shape2D>(Shape2D.SIZE);
         registry.Register<Shape3D>(Shape3D.SIZE);
+        registry.Register<Quantum.ShiftMoney>(Quantum.ShiftMoney.SIZE);
+        registry.Register<Quantum.ShiftPhase>(4);
+        registry.Register<Quantum.ShiftTally>(Quantum.ShiftTally.SIZE);
         registry.Register<SpringJoint>(SpringJoint.SIZE);
         registry.Register<SpringJoint3D>(SpringJoint3D.SIZE);
+        registry.Register<Quantum.Station>(Quantum.Station.SIZE);
+        registry.Register<Quantum.StationKind>(4);
+        registry.Register<Quantum.Tote>(Quantum.Tote.SIZE);
+        registry.Register<Quantum.TotePlace>(4);
         registry.Register<Transform2D>(Transform2D.SIZE);
         registry.Register<Transform2DVertical>(Transform2DVertical.SIZE);
         registry.Register<Transform3D>(Transform3D.SIZE);
         registry.Register<View>(View.SIZE);
+        registry.Register<Quantum.Worker>(Quantum.Worker.SIZE);
         registry.Register<Quantum._globals_>(Quantum._globals_.SIZE);
         return registry;
       }
@@ -330,6 +902,14 @@ namespace Quantum {
     unsafe partial record ComponentRegistrations {
       internal ComponentRegistry CoreRegistrations = RegisterCore(registry);
       private static ComponentRegistry RegisterCore(ComponentRegistry registry) {
+        registry.Register<Quantum.Dock>(Quantum.Dock.Serialize, null, null, ComponentFlags.None);
+        registry.Register<Quantum.FloorEdge>(Quantum.FloorEdge.Serialize, null, null, ComponentFlags.None);
+        registry.Register<Quantum.Machine>(Quantum.Machine.Serialize, null, null, ComponentFlags.None);
+        registry.Register<Quantum.Order>(Quantum.Order.Serialize, null, null, ComponentFlags.None);
+        registry.Register<Quantum.Rack>(Quantum.Rack.Serialize, null, null, ComponentFlags.None);
+        registry.Register<Quantum.Station>(Quantum.Station.Serialize, null, null, ComponentFlags.None);
+        registry.Register<Quantum.Tote>(Quantum.Tote.Serialize, null, null, ComponentFlags.None);
+        registry.Register<Quantum.Worker>(Quantum.Worker.Serialize, null, null, ComponentFlags.None);
         return registry;
       }
     }
@@ -560,6 +1140,77 @@ namespace Quantum {
     }
   }
   [StructLayout(LayoutKind.Explicit)]
+  public unsafe partial struct BitSet4 {
+    public const Int32 SIZE = 8;
+    public const Int32 ALIGNMENT = 8;
+    [FieldOffset(0)]
+    public fixed UInt64 Bits[1];
+    public const Int32 BitsSize = 4;
+    public readonly Int32 Length {
+      get {
+        return 4;
+      }
+    }
+    public static void Serialize(void* ptr, FrameSerializer serializer) {
+      var p = (BitSet4*)ptr;
+      serializer.Stream.SerializeBuffer(&p->Bits[0], 1);
+    }
+    public static void Print(void* ptr, FramePrinter printer) {
+      var p = (BitSet4*)ptr;
+      printer.ScopeBegin();
+      UnmanagedUtils.PrintBytesBits((byte*)&p->Bits, 4, 64, printer);
+      printer.ScopeEnd();
+    }
+    public static BitSet4 FromArray(UInt64[] values) {
+      Assert.Always(1 == values.Length, "Invalid array size", values.Length);
+      BitSet4 result = default;
+      for (int i = 0; i < 1; ++i) {
+        result.Bits[i] = values[i];
+      }
+      return result;
+    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void Set(Int32 bit) {
+      Assert.Check(bit >= 0 && bit < 4);
+      fixed (UInt64* p = Bits) (p[bit/64]) |= (1UL<<(bit%64));
+    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void Clear(Int32 bit) {
+      Assert.Check(bit >= 0 && bit < 4);
+      fixed (UInt64* p = Bits) (p[bit/64]) &= ~(1UL<<(bit%64));
+    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void ClearAll() {
+      fixed (UInt64* p = Bits) QuantumUnsafe.Clear(p, 8);
+    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public readonly Boolean IsSet(Int32 bit) {
+      fixed (UInt64* p = Bits) return ((p[bit/64])&(1UL<<(bit%64))) != 0UL;
+    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public readonly Int32 GetSetCount() {
+      fixed (UInt64* p = Bits) {
+        int result = 0;
+        result += Maths.CountSetBits(p[0] & 0xFUL);
+        return result;
+      }
+    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public readonly Boolean IsAnySet() {
+      fixed (UInt64* p = Bits) {
+        if ((p[0] & 0xFUL) != 0) return true;
+        return false;
+      }
+    }
+    public override readonly Int32 GetHashCode() {
+      unchecked { 
+        var hash = 13633;
+        fixed (UInt64* p = Bits) hash = hash * 31 + HashCodeUtils.GetArrayHashCode(p, 1);
+        return hash;
+      }
+    }
+  }
+  [StructLayout(LayoutKind.Explicit)]
   public unsafe partial struct BitSet4096 {
     public const Int32 SIZE = 512;
     public const Int32 ALIGNMENT = 8;
@@ -705,77 +1356,6 @@ namespace Quantum {
       unchecked { 
         var hash = 17491;
         fixed (UInt64* p = Bits) hash = hash * 31 + HashCodeUtils.GetArrayHashCode(p, 8);
-        return hash;
-      }
-    }
-  }
-  [StructLayout(LayoutKind.Explicit)]
-  public unsafe partial struct BitSet6 {
-    public const Int32 SIZE = 8;
-    public const Int32 ALIGNMENT = 8;
-    [FieldOffset(0)]
-    public fixed UInt64 Bits[1];
-    public const Int32 BitsSize = 6;
-    public readonly Int32 Length {
-      get {
-        return 6;
-      }
-    }
-    public static void Serialize(void* ptr, FrameSerializer serializer) {
-      var p = (BitSet6*)ptr;
-      serializer.Stream.SerializeBuffer(&p->Bits[0], 1);
-    }
-    public static void Print(void* ptr, FramePrinter printer) {
-      var p = (BitSet6*)ptr;
-      printer.ScopeBegin();
-      UnmanagedUtils.PrintBytesBits((byte*)&p->Bits, 6, 64, printer);
-      printer.ScopeEnd();
-    }
-    public static BitSet6 FromArray(UInt64[] values) {
-      Assert.Always(1 == values.Length, "Invalid array size", values.Length);
-      BitSet6 result = default;
-      for (int i = 0; i < 1; ++i) {
-        result.Bits[i] = values[i];
-      }
-      return result;
-    }
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void Set(Int32 bit) {
-      Assert.Check(bit >= 0 && bit < 6);
-      fixed (UInt64* p = Bits) (p[bit/64]) |= (1UL<<(bit%64));
-    }
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void Clear(Int32 bit) {
-      Assert.Check(bit >= 0 && bit < 6);
-      fixed (UInt64* p = Bits) (p[bit/64]) &= ~(1UL<<(bit%64));
-    }
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ClearAll() {
-      fixed (UInt64* p = Bits) QuantumUnsafe.Clear(p, 8);
-    }
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public readonly Boolean IsSet(Int32 bit) {
-      fixed (UInt64* p = Bits) return ((p[bit/64])&(1UL<<(bit%64))) != 0UL;
-    }
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public readonly Int32 GetSetCount() {
-      fixed (UInt64* p = Bits) {
-        int result = 0;
-        result += Maths.CountSetBits(p[0] & 0x3FUL);
-        return result;
-      }
-    }
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public readonly Boolean IsAnySet() {
-      fixed (UInt64* p = Bits) {
-        if ((p[0] & 0x3FUL) != 0) return true;
-        return false;
-      }
-    }
-    public override readonly Int32 GetHashCode() {
-      unchecked { 
-        var hash = 13669;
-        fixed (UInt64* p = Bits) hash = hash * 31 + HashCodeUtils.GetArrayHashCode(p, 1);
         return hash;
       }
     }

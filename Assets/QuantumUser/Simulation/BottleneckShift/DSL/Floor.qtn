@@ -1,0 +1,73 @@
+enum StationKind {
+  Rack,
+  Machine,
+  Dock
+}
+
+enum TotePlace {
+  Floor,
+  Carried,
+  OnMachine
+}
+
+enum MachineActivity {
+  Idle,
+  Setup,
+  Run,
+  Blocked
+}
+
+component FloorEdge {
+}
+
+component Station {
+  StationKind Kind;
+  Int32 SpecIndex;
+  FPVector2 HalfSize;
+  FPVector2 Front;
+}
+
+component Rack {
+  Int32 PartType;
+}
+
+component Dock {
+}
+
+component Machine {
+  Int32 MachineIndex;
+  Int32 ProcessTimeTicks;
+  Int32 SetupTimeTicks;
+  Int32 SetUpFor;
+  Int32 SetupTowards;
+  Int32 SetupProgressTicks;
+  Int32 SetupAdvancedOnTick;
+  entity_ref Tote;
+  Boolean InRun;
+  Int32 RunElapsedTicks;
+  Int32 RunLengthTicks;
+  Boolean Blocked;
+  MachineActivity Activity;
+  Int32 TicksInRun;
+  Int32 TicksInSetup;
+  Int32 TicksBlocked;
+  Int32 TicksIdle;
+}
+
+component Tote {
+  Int32 PartType;
+  Int32 PartCount;
+  Int32 RouteStepsDone;
+  TotePlace Place;
+  entity_ref Holder;
+}
+
+component Worker {
+  player_ref Player;
+  FPVector2 Facing;
+  entity_ref Tote;
+  entity_ref Target;
+  Int32 DashTicksLeft;
+  Int32 DashCooldownTicksLeft;
+  Boolean IsSettingUp;
+}

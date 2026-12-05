@@ -1,0 +1,40 @@
+namespace Quantum {
+  using Photon.Deterministic;
+
+  public static unsafe class ToteRules {
+    public static EntityRef CreateCarried(Frame f, EntityRef worker, int partType) {
+      var floor = ShiftAssets.Floor(f);
+      var shift = ShiftAssets.Shift(f);
+      var e = f.Create();
+      f.Add(e, Transform2D.Create(f.Get<Transform2D>(worker).Position));
+      var collider = PhysicsCollider2D.Create(f, Shape2D.CreateBox(HalfSize(floor)));
+      collider.Enabled = false;
+      f.Add(e, collider);
+      f.Add(e, new Tote { PartType = partType, Place = TotePlace.Carried, Holder = worker });
+      if (shift.ToteView.IsValid) {
+        f.Add(e, new View { Current = shift.ToteView });
+      }
+      return e;
+    }
+
+    public static FPVector2 HalfSize(FloorConfig floor) => new FPVector2(floor.ToteSize / 2, floor.ToteSize / 2);
+
+    public static int[] Route(ShiftConfig shift, int partType) => shift.PartTypes[partType].Route;
+
+    public static bool IsFinished(ShiftConfig shift, Tote* tote) {
+      return tote->RouteStepsDone >= Route(shift, tote->PartType).Length;
+    }
+
+    public static bool IsAtStepOf(ShiftConfig shift, Tote* tote, int machineIndex) {
+      var route = Route(shift, tote->PartType);
+      return tote->RouteStepsDone < route.Length && route[tote->RouteStepsDone] == machineIndex;
+    }
+
+    public static void Place(Frame f, EntityRef tote, TotePlace place, EntityRef holder) {
+      var t = f.Unsafe.GetPointer<Tote>(tote);
+      t->Place = place;
+      t->Holder = place == TotePlace.Floor ? EntityRef.None : holder;
+      f.Unsafe.GetPointer<PhysicsCollider2D>(tote)->Enabled = place == TotePlace.Floor;
+    }
+  }
+}
