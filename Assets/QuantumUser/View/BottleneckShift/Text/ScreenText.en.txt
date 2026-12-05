@@ -1,0 +1,119 @@
+culture = en-GB
+money.positive = €{0}
+money.negative = −€{0}
+clock = {0}:{1:00}
+
+part.Flange = Flange
+part.Bracket = Bracket
+
+station.Flange rack = Flange rack
+station.Bracket rack = Bracket rack
+station.Saw = Saw
+station.Mill = Mill
+station.Oven = Oven
+station.Shipping dock = Shipping
+
+machine.process = {0} s per part
+machine.setup = Setup {0} s
+machine.setFor = Set for {0}
+machine.state.empty = Empty
+machine.state.ready = Ready to run
+machine.state.wrongStep = Wrong machine
+machine.state.setup = Setup {0}%
+machine.state.run = Run {0} of {1}
+machine.state.blocked = Blocked
+
+tote.label = {0} {1}
+tote.stage.raw = raw
+tote.stage.after = after {0}
+tote.stage.finished = finished
+
+worker.label = P{0}
+
+refusal.ToteAtLimit = Tote is full
+refusal.OtherPartType = Tote holds other parts
+refusal.PartsNotRaw = Tote parts are already worked
+refusal.NotAtThisStep = These parts don't go here now
+refusal.PartsUnfinished = Parts are not finished yet
+refusal.NoRoomToSetDown = No room to set down
+refusal.MachineInRun = Machine is running
+refusal.MachineBlocked = Take the finished tote off first
+refusal.NoToteOnMachine = Put a tote on first
+
+hud.timeLeft = Time left
+hud.cash = Cash
+hud.target = Target {0}
+hud.targetReached = Target {0} reached
+hud.seatLost = P{0} controller lost: press a button on a free one to take over
+
+order.filled = {0} / {1}
+order.due = Due in {0}
+order.late = Late by {0}
+order.price = {0} each
+
+order.quantity = × {0}
+order.arrives = Arrives in {0}
+order.arrivesAtStart = Arrives at start
+
+banner.paid = Order paid: {0}
+banner.paidLate = Order paid late: {0}
+banner.cancelled = Order cancelled: {0} × {1}
+popup.paid = +{0}
+popup.cancelled = Order cancelled
+
+lobby.title = Bottleneck Shift
+lobby.goal = Ship the orders before they are due. Make {0} profit in {1}.
+lobby.join = Press any button to join: one gamepad or keyboard set per player, up to 4
+lobby.free = Free
+lobby.joining = Joining…
+lobby.device.Gamepad = Gamepad
+lobby.device.KeyboardLeft = Keyboard left
+lobby.device.KeyboardRight = Keyboard right
+lobby.device.lost = Controller lost
+lobby.controls.move = Move
+lobby.controls.carry = Pick up, set down, ship
+lobby.controls.use = Take parts, set up (hold), start run
+lobby.controls.dash = Dash
+lobby.controls.start = Start the shift
+lobby.pad.move = Left stick, D-pad
+lobby.pad.carry = A
+lobby.pad.use = X
+lobby.pad.dash = B, RB
+lobby.pad.start = Start
+lobby.keys.wasd = W A S D
+lobby.keys.arrows = Arrow keys
+key.Space = Space
+key.E = E
+key.LeftShift = Left Shift
+key.RightShift = Right Shift
+key.Tab = Tab
+key.Enter = Enter
+lobby.begin = Press Start to begin
+lobby.waiting = Join to begin
+
+report.title = Shift over
+report.again = Press Start to play again
+report.money = MONEY
+report.sales = Sales after material cost
+report.wages = Wages
+report.power = Power
+report.carrying = Cost of carrying parts
+report.materialLeft = Material left on the floor
+report.net = Net profit
+report.target = Profit target
+report.targetReached = Target reached
+report.targetMissed = Target not reached
+report.machines = MACHINES: TIME SPENT RUNNING
+report.machineShare = {0}%
+report.bottleneck = Bottleneck
+report.bottleneckIdle = {0} stood idle
+report.bottleneckBlocked = {0} stood blocked
+report.parts = PARTS
+report.released = Released from the racks
+report.shipped = Shipped
+report.leftOnFloor = Left on the floor
+report.atDock = At the dock, not paid for
+report.orders = ORDERS
+report.completed = Completed
+report.late = Completed late
+report.cancelled = Cancelled

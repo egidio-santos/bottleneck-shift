@@ -155,6 +155,9 @@ MonoBehaviour:
     LengthSeconds:
       RawValue: 196608
   RuntimeConfig:
+    ShiftConfig:
+      Id:
+        Value: 310819733231583938
     Seed: 0
     Map:
       Id:
@@ -164,14 +167,14 @@ MonoBehaviour:
         Value: 2539508611569494660
     SystemsConfig:
       Id:
-        Value: 3398150528387163314
+        Value: 531049799991899345
   SessionConfig: {fileID: 0}
   LocalPlayers: []
-  MaxPlayerCount: 0
+  MaxPlayerCount: 4
   SimulationSpeedMultiplier: 1
   UseRandomSeed: 0
   PreloadAddressables: 0
-  IsLegacyFrameCopiesEnabled: 0
+  IsLegacyFrameCopiesEnabled: 1
   DynamicAssetDB:
     OnInitialDynamicAssetsRequested:
       m_PersistentCalls:
@@ -206,6 +209,10 @@ PrefabInstance:
     - target: {fileID: 1340429413694498, guid: 9e5addbaa78b7264889bf147e593db91, type: 3}
       propertyPath: m_Name
       value: QuantumStats
+      objectReference: {fileID: 0}
+    - target: {fileID: 1340429413694498, guid: 9e5addbaa78b7264889bf147e593db91, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 224646617726674220, guid: 9e5addbaa78b7264889bf147e593db91, type: 3}
       propertyPath: m_Pivot.x
@@ -455,8 +462,8 @@ Camera:
   m_GameObject: {fileID: 649277041}
   m_Enabled: 1
   serializedVersion: 2
-  m_ClearFlags: 1
-  m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
+  m_ClearFlags: 2
+  m_BackGroundColor: {r: 0.11, g: 0.12, b: 0.14, a: 1}
   m_projectionMatrixMode: 1
   m_GateFitMode: 2
   m_FOVAxisMode: 0
@@ -556,7 +563,7 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
---- !u!1 &949537148
+--- !u!1 &723608104
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -564,34 +571,36 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 949537150}
-  - component: {fileID: 949537149}
+  - component: {fileID: 723608106}
+  - component: {fileID: 723608105}
   m_Layer: 0
-  m_Name: QuantumDebugInput
+  m_Name: Bottleneck Shift View
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &949537149
+--- !u!114 &723608105
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 949537148}
+  m_GameObject: {fileID: 723608104}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d80a0dde3922e0f47b2e12ce66a4cfdd, type: 3}
+  m_Script: {fileID: 11500000, guid: 640faf5a06f548c44b38a2da9b0fd8ad, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Quantum.Unity::Quantum.QuantumDebugInput
---- !u!4 &949537150
+  m_EditorClassIdentifier: BottleneckShift.View::BottleneckShift.View.ShiftView
+  _screenText: {fileID: 4900000, guid: 133e2c8d2c20e8a448c16fce37a8707d, type: 3}
+  _camera: {fileID: 649277043}
+--- !u!4 &723608106
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 949537148}
+  m_GameObject: {fileID: 723608104}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -713,4 +722,4 @@ SceneRoots:
   - {fileID: 6955557}
   - {fileID: 1439515681}
   - {fileID: 156090757}
-  - {fileID: 949537150}
+  - {fileID: 723608106}

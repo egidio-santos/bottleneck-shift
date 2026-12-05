@@ -1,0 +1,19 @@
+{
+    "name": "BottleneckShift.View",
+    "rootNamespace": "BottleneckShift.View",
+    "references": [
+        "Quantum.Simulation",
+        "Quantum.Unity",
+        "Unity.InputSystem",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": true,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
