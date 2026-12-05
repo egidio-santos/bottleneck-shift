@@ -1,6 +1,4 @@
 namespace Quantum {
-  using Photon.Deterministic;
-
   public unsafe class WorkerActionSystem : SystemMainThread {
     public override void Update(Frame f) {
       var phase = f.Global->Phase;
@@ -38,41 +36,43 @@ namespace Quantum {
     }
 
     static void Carry(Frame f, EntityRef workerEntity) {
+      var preview = WorkerActions.PreviewCarry(f, workerEntity);
       var worker = f.Unsafe.GetPointer<Worker>(workerEntity);
-      var target = worker->Target;
-      if (worker->Tote == EntityRef.None) {
-        PickUp(f, workerEntity, target);
+      if (preview.Refusal.HasValue) {
+        f.Events.ActionRefused(workerEntity, worker->Target, preview.Refusal.Value);
         return;
       }
-      if (f.Unsafe.TryGetPointer<Machine>(target, out var machine) && machine->Tote == EntityRef.None) {
-        SetOnMachine(f, workerEntity, target);
-        return;
+      switch (preview.Action) {
+        case CarryAction.PickUpTote:
+          PickUpFromFloor(f, workerEntity, worker->Target);
+          break;
+        case CarryAction.TakeToteOffMachine:
+          TakeOffMachine(f, workerEntity, worker->Target);
+          break;
+        case CarryAction.SetToteOnMachine:
+          SetOnMachine(f, workerEntity, worker->Target);
+          break;
+        case CarryAction.Ship:
+          Ship(f, workerEntity);
+          break;
+        case CarryAction.SetDown:
+          SetDownInFront(f, workerEntity);
+          break;
       }
-      if (f.Has<Dock>(target)) {
-        ShipAtDock(f, workerEntity, target);
-        return;
-      }
-      SetDownInFront(f, workerEntity);
     }
 
-    static void PickUp(Frame f, EntityRef workerEntity, EntityRef target) {
-      var worker = f.Unsafe.GetPointer<Worker>(workerEntity);
-      if (f.Unsafe.TryGetPointer<Tote>(target, out var floorTote) && floorTote->Place == TotePlace.Floor) {
-        ToteRules.Place(f, target, TotePlace.Carried, workerEntity);
-        worker->Tote = target;
-        return;
-      }
-      if (f.Unsafe.TryGetPointer<Machine>(target, out var machine) && machine->Tote != EntityRef.None) {
-        if (machine->InRun) {
-          f.Events.ActionRefused(workerEntity, target, RefusalReason.MachineInRun);
-          return;
-        }
-        var tote = machine->Tote;
-        machine->Tote = EntityRef.None;
-        machine->Blocked = false;
-        ToteRules.Place(f, tote, TotePlace.Carried, workerEntity);
-        worker->Tote = tote;
-      }
+    static void PickUpFromFloor(Frame f, EntityRef workerEntity, EntityRef tote) {
+      ToteRules.Place(f, tote, TotePlace.Carried, workerEntity);
+      f.Unsafe.GetPointer<Worker>(workerEntity)->Tote = tote;
+    }
+
+    static void TakeOffMachine(Frame f, EntityRef workerEntity, EntityRef machineEntity) {
+      var machine = f.Unsafe.GetPointer<Machine>(machineEntity);
+      var tote = machine->Tote;
+      machine->Tote = EntityRef.None;
+      machine->Blocked = false;
+      ToteRules.Place(f, tote, TotePlace.Carried, workerEntity);
+      f.Unsafe.GetPointer<Worker>(workerEntity)->Tote = tote;
     }
 
     static void SetOnMachine(Frame f, EntityRef workerEntity, EntityRef machineEntity) {
@@ -84,14 +84,10 @@ namespace Quantum {
       worker->Tote = EntityRef.None;
     }
 
-    static void ShipAtDock(Frame f, EntityRef workerEntity, EntityRef dock) {
+    static void Ship(Frame f, EntityRef workerEntity) {
       var worker = f.Unsafe.GetPointer<Worker>(workerEntity);
       var toteEntity = worker->Tote;
       var tote = f.Unsafe.GetPointer<Tote>(toteEntity);
-      if (!ToteRules.IsFinished(ShiftAssets.Shift(f), tote)) {
-        f.Events.ActionRefused(workerEntity, dock, RefusalReason.PartsUnfinished);
-        return;
-      }
       var partType = tote->PartType;
       var partCount = tote->PartCount;
       worker->Tote = EntityRef.None;
@@ -101,115 +97,52 @@ namespace Quantum {
 
     static void SetDownInFront(Frame f, EntityRef workerEntity) {
       var worker = f.Unsafe.GetPointer<Worker>(workerEntity);
-      var spot = SetDownSpot(f, f.Get<Transform2D>(workerEntity).Position, worker->Facing);
-      if (!IsFloorSpotFree(f, spot)) {
-        f.Events.ActionRefused(workerEntity, worker->Target, RefusalReason.NoRoomToSetDown);
-        return;
-      }
       var tote = worker->Tote;
-      f.Unsafe.GetPointer<Transform2D>(tote)->Position = spot;
+      f.Unsafe.GetPointer<Transform2D>(tote)->Position = WorkerActions.SetDownSpot(f, f.Get<Transform2D>(workerEntity).Position, worker->Facing);
       ToteRules.Place(f, tote, TotePlace.Floor, EntityRef.None);
       worker->Tote = EntityRef.None;
     }
 
-    public static FPVector2 SetDownSpot(Frame f, FPVector2 workerPosition, FPVector2 facing) {
-      var config = ShiftAssets.Worker(f);
-      var toteHalf = ShiftAssets.Floor(f).ToteSize / 2;
-      var distance = config.Radius + toteHalf * FP._1_50 + config.SetDownGap;
-      return workerPosition + facing * distance;
-    }
-
-    static bool IsFloorSpotFree(Frame f, FPVector2 spot) {
-      var floor = ShiftAssets.Floor(f);
-      var half = ToteRules.HalfSize(floor);
-      var floorHalf = floor.Size / 2;
-      if (FPMath.Abs(spot.X) + half.X > floorHalf.X || FPMath.Abs(spot.Y) + half.Y > floorHalf.Y) {
-        return false;
-      }
-      var hits = f.Physics2D.OverlapShape(spot, FP._0, Shape2D.CreateBox(half), options: QueryOptions.HitAll);
-      return hits.Count == 0;
-    }
-
     static void Use(Frame f, EntityRef workerEntity, bool pressed) {
-      var worker = f.Unsafe.GetPointer<Worker>(workerEntity);
-      var target = worker->Target;
-      if (pressed && f.Unsafe.TryGetPointer<Rack>(target, out var rack)) {
-        Release(f, workerEntity, target, rack->PartType);
+      var preview = WorkerActions.PreviewUse(f, workerEntity, pressed);
+      var target = f.Unsafe.GetPointer<Worker>(workerEntity)->Target;
+      if (preview.Refusal.HasValue) {
+        f.Events.ActionRefused(workerEntity, target, preview.Refusal.Value);
         return;
       }
-      if (f.Has<Machine>(target)) {
-        UseMachine(f, workerEntity, target, pressed);
+      switch (preview.Action) {
+        case UseAction.AddPart:
+          AddPart(f, workerEntity, f.Unsafe.GetPointer<Rack>(target)->PartType);
+          break;
+        case UseAction.SetUp:
+          AdvanceSetup(f, workerEntity, f.Unsafe.GetPointer<Machine>(target));
+          break;
+        case UseAction.StartRun:
+          StartRun(f, f.Unsafe.GetPointer<Machine>(target));
+          break;
       }
     }
 
-    static void Release(Frame f, EntityRef workerEntity, EntityRef rack, int partType) {
+    static void AddPart(Frame f, EntityRef workerEntity, int partType) {
       var worker = f.Unsafe.GetPointer<Worker>(workerEntity);
       if (worker->Tote == EntityRef.None) {
-        worker->Tote = ToteRules.CreateCarried(f, workerEntity, partType);
+        var created = ToteRules.CreateCarried(f, workerEntity, partType);
         worker = f.Unsafe.GetPointer<Worker>(workerEntity);
+        worker->Tote = created;
       }
-      var tote = f.Unsafe.GetPointer<Tote>(worker->Tote);
-      var refusal = ReleaseRefusal(f, tote, partType);
-      if (refusal.HasValue) {
-        f.Events.ActionRefused(workerEntity, rack, refusal.Value);
-        return;
-      }
-      tote->PartCount += 1;
+      f.Unsafe.GetPointer<Tote>(worker->Tote)->PartCount += 1;
       Ledger.PayRelease(f, partType);
     }
 
-    static RefusalReason? ReleaseRefusal(Frame f, Tote* tote, int partType) {
-      if (tote->PartCount >= ShiftAssets.Shift(f).ToteLimit) {
-        return RefusalReason.ToteAtLimit;
-      }
-      if (tote->PartCount > 0 && tote->PartType != partType) {
-        return RefusalReason.OtherPartType;
-      }
-      if (!tote->IsRaw) {
-        return RefusalReason.PartsNotRaw;
-      }
-      return null;
-    }
-
-    static void UseMachine(Frame f, EntityRef workerEntity, EntityRef machineEntity, bool pressed) {
-      var machine = f.Unsafe.GetPointer<Machine>(machineEntity);
-      var refusal = MachineRefusal(f, machine);
-      if (refusal.HasValue) {
-        if (pressed) {
-          f.Events.ActionRefused(workerEntity, machineEntity, refusal.Value);
-        }
-        return;
-      }
+    static void StartRun(Frame f, Machine* machine) {
       var tote = f.Unsafe.GetPointer<Tote>(machine->Tote);
-      if (machine->SetUpFor != tote->PartType) {
-        AdvanceSetup(f, workerEntity, machine, tote->PartType);
-        return;
-      }
-      if (pressed) {
-        machine->InRun = true;
-        machine->RunElapsedTicks = 0;
-        machine->RunLengthTicks = tote->PartCount * machine->ProcessTimeTicks;
-      }
+      machine->InRun = true;
+      machine->RunElapsedTicks = 0;
+      machine->RunLengthTicks = tote->PartCount * machine->ProcessTimeTicks;
     }
 
-    static RefusalReason? MachineRefusal(Frame f, Machine* machine) {
-      if (machine->Tote == EntityRef.None) {
-        return RefusalReason.NoToteOnMachine;
-      }
-      if (machine->InRun) {
-        return RefusalReason.MachineInRun;
-      }
-      if (machine->Blocked) {
-        return RefusalReason.MachineBlocked;
-      }
-      var tote = f.Unsafe.GetPointer<Tote>(machine->Tote);
-      if (!ToteRules.IsAtStepOf(ShiftAssets.Shift(f), tote, machine->MachineIndex)) {
-        return RefusalReason.NotAtThisStep;
-      }
-      return null;
-    }
-
-    static void AdvanceSetup(Frame f, EntityRef workerEntity, Machine* machine, int partType) {
+    static void AdvanceSetup(Frame f, EntityRef workerEntity, Machine* machine) {
+      var partType = f.Unsafe.GetPointer<Tote>(machine->Tote)->PartType;
       f.Unsafe.GetPointer<Worker>(workerEntity)->IsSettingUp = true;
       if (machine->SetupTowards != partType) {
         machine->SetupTowards = partType;

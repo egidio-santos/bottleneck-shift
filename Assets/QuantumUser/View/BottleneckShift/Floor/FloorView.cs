@@ -7,39 +7,84 @@ namespace BottleneckShift.View {
     const float EdgeHeight = 0.4f;
     const float TargetMargin = 0.12f;
     const float TargetMarginPerPlayer = 0.2f;
+    const float PanelGap = 12f;
+    const float SemitoneRatio = 1.0594631f;
+
+    sealed class WorkerParts {
+      public WorkerVisual Visual;
+      public PromptCard Card;
+      public NextStopMarker Marker;
+      public PlayerRef Player;
+      public bool Dashing;
+    }
 
     readonly Transform _root;
     readonly UiKit _ui;
     readonly ScreenText _text;
+    readonly Sounds _sounds;
     readonly Popups _popups;
+    readonly Prompts _prompts;
+    readonly string[] _panelValues;
     readonly Dictionary<EntityRef, StationVisual> _stations = new Dictionary<EntityRef, StationVisual>();
     readonly Dictionary<EntityRef, ToteVisual> _totes = new Dictionary<EntityRef, ToteVisual>();
-    readonly Dictionary<EntityRef, WorkerVisual> _workers = new Dictionary<EntityRef, WorkerVisual>();
+    readonly Dictionary<EntityRef, WorkerParts> _workers = new Dictionary<EntityRef, WorkerParts>();
     readonly HashSet<EntityRef> _seen = new HashSet<EntityRef>();
     readonly List<EntityRef> _stale = new List<EntityRef>();
     readonly Dictionary<int, string> _machineNames = new Dictionary<int, string>();
+    readonly Dictionary<int, StationVisual> _machineByIndex = new Dictionary<int, StationVisual>();
+    readonly List<StationVisual> _panelOrder = new List<StationVisual>();
+    readonly float[] _panelX = new float[8];
+    readonly Seat[] _seatOfPlayer = new Seat[LocalPlayerSeats.MaxSeats];
+    readonly List<WorkerParts> _cardOrder = new List<WorkerParts>();
+    static readonly IComparer<StationVisual> LeftToRight = Comparer<StationVisual>.Create((a, b) => a.Center.x.CompareTo(b.Center.x));
+    static readonly IComparer<WorkerParts> ByPlayer =
+      Comparer<WorkerParts>.Create((a, b) => Look.PlayerIndex(a.Player).CompareTo(Look.PlayerIndex(b.Player)));
+    StationVisual _dock;
     bool _groundBuilt;
+    int _shippedSeen = -1;
 
-    public FloorView(Transform parent, UiKit ui, ScreenText text) {
+    public FloorView(Transform parent, UiKit ui, ScreenText text, Sounds sounds) {
       _root = Shapes.Group(parent, "Floor");
       _ui = ui;
       _text = text;
+      _sounds = sounds;
       _popups = new Popups(ui);
+      _prompts = new Prompts(text);
+      _panelValues = new[] {
+        text["machine.state.empty"], text["machine.state.ready"], text["machine.state.wrongStep"], text["machine.state.needsSetup"],
+        text.Format("machine.state.setup", 100), text.Format("machine.state.run", 6, 6), text["machine.state.blocked"],
+        text.Format("machine.setFor", text.PartType("Flange")), text.Format("machine.setFor", text.PartType("Bracket")),
+      };
     }
 
-    public void Sync(QuantumGame game, Camera camera) {
+    public void Sync(QuantumGame game, Camera camera, LocalPlayerSeats seats) {
       var f = game.Frames.Predicted;
       var previous = game.Frames.PredictedPrevious;
       var alpha = game.InterpolationFactor;
       var shift = ShiftAssets.Shift(f);
       var floor = ShiftAssets.Floor(f);
+      var running = ShiftGlobals.Read(f).Phase == ShiftPhase.Running;
+      var time = Time.time;
+      var deltaTime = Time.deltaTime;
       if (!_groundBuilt) {
         BuildGround(floor);
       }
-      SyncStations(f, shift, floor, camera);
-      SyncTotes(f, previous, alpha, shift, floor, camera);
-      SyncWorkers(f, previous, alpha, floor, camera);
+      MapSeats(game, seats);
+      SyncStations(f, shift, floor, camera, running, time, deltaTime);
+      SyncTotes(f, previous, alpha, shift, floor, camera, running, deltaTime);
+      CueShipping(f);
+      SyncWorkers(f, previous, alpha, floor, shift, camera, running, time, deltaTime);
       _popups.Update(camera);
+    }
+
+    void MapSeats(QuantumGame game, LocalPlayerSeats seats) {
+      System.Array.Clear(_seatOfPlayer, 0, _seatOfPlayer.Length);
+      for (int slot = 0; slot < LocalPlayerSeats.MaxSeats; slot++) {
+        var seat = seats[slot];
+        if (seat != null && LocalPlayerSeats.TryGetPlayer(game, slot, out var player) && Look.PlayerIndex(player) < _seatOfPlayer.Length) {
+          _seatOfPlayer[Look.PlayerIndex(player)] = seat;
+        }
+      }
     }
 
     void BuildGround(FloorConfig floor) {
@@ -60,33 +105,75 @@ namespace BottleneckShift.View {
       Shapes.Box(_root, "Edge", new Vector3(-size.x / 2f - edge / 2f, EdgeHeight / 2f, 0f), new Vector3(edge, EdgeHeight, size.y), Look.FloorEdge);
     }
 
-    void SyncStations(Frame f, ShiftConfig shift, FloorConfig floor, Camera camera) {
+    void SyncStations(Frame f, ShiftConfig shift, FloorConfig floor, Camera camera, bool running, float time, float deltaTime) {
       _seen.Clear();
+      _panelOrder.Clear();
       foreach (var pair in f.GetComponentIterator<Station>()) {
         _seen.Add(pair.Entity);
         var spec = floor.Stations[pair.Component.SpecIndex];
         if (!_stations.TryGetValue(pair.Entity, out var visual)) {
           var center = Look.Flat(f.Get<Transform2D>(pair.Entity).Position);
-          visual = new StationVisual(_root, _ui, _text, f, pair.Entity, pair.Component, center, spec);
+          visual = new StationVisual(_root, _ui, _text, f, pair.Entity, pair.Component, center, spec, _sounds, _panelValues);
           _stations.Add(pair.Entity, visual);
         }
         if (f.TryGet<Machine>(pair.Entity, out var machine)) {
           _machineNames[machine.MachineIndex] = spec.Name;
-          visual.UpdateMachine(f, machine, shift, _text);
+          _machineByIndex[machine.MachineIndex] = visual;
+          visual.UpdateMachine(f, machine, shift, running, time, deltaTime);
+          _panelOrder.Add(visual);
+        } else {
+          visual.UpdateStation(deltaTime);
         }
-        visual.UpdateLabels(camera, _ui);
+        if (pair.Component.Kind == StationKind.Dock) {
+          _dock = visual;
+        }
+        visual.UpdateLabel(camera, _ui);
       }
       RemoveStale(_stations, v => v.Destroy());
+      PlacePanels(camera);
     }
 
-    void SyncTotes(Frame f, Frame previous, float alpha, ShiftConfig shift, FloorConfig floor, Camera camera) {
+    void PlacePanels(Camera camera) {
+      var count = Mathf.Min(_panelOrder.Count, _panelX.Length);
+      _panelOrder.Sort(LeftToRight);
+      for (int i = 0; i < count; i++) {
+        _panelX[i] = _panelOrder[i].PanelScreenAnchor(camera, _ui).x;
+      }
+      for (int pass = 0; pass < 12; pass++) {
+        var moved = false;
+        for (int i = 0; i + 1 < count; i++) {
+          var needed = (_panelOrder[i].Panel.Width + _panelOrder[i + 1].Panel.Width) / 2f + PanelGap;
+          var overlap = needed - (_panelX[i + 1] - _panelX[i]);
+          if (overlap > 0.01f) {
+            _panelX[i] -= overlap / 2f;
+            _panelX[i + 1] += overlap / 2f;
+            moved = true;
+          }
+        }
+        if (!moved) {
+          break;
+        }
+      }
+      var canvasWidth = _ui.ReferenceScreenWidth;
+      var hudBottom = _ui.ReferenceScreenHeight - TopBar.Margin - OrdersStrip.CardHeight - PanelGap;
+      for (int i = 0; i < count; i++) {
+        var anchor = _panelOrder[i].PanelScreenAnchor(camera, _ui);
+        var panel = _panelOrder[i].Panel;
+        var half = panel.Width / 2f;
+        var x = Mathf.Clamp(_panelX[i], half + PanelGap, canvasWidth - half - PanelGap);
+        var y = Mathf.Min(anchor.y, hudBottom - panel.Height);
+        _panelOrder[i].PlacePanel(new Vector2(x, y), _ui);
+      }
+    }
+
+    void SyncTotes(Frame f, Frame previous, float alpha, ShiftConfig shift, FloorConfig floor, Camera camera, bool running, float deltaTime) {
       _seen.Clear();
       foreach (var pair in f.GetComponentIterator<Tote>()) {
         _seen.Add(pair.Entity);
         var tote = pair.Component;
         var route = shift.PartTypes[tote.PartType].Route;
         if (!_totes.TryGetValue(pair.Entity, out var visual)) {
-          visual = new ToteVisual(_root, _ui, floor.ToteSize.AsFloat, tote.PartType, route.Length);
+          visual = new ToteVisual(_root, _ui, floor.ToteSize.AsFloat, tote.PartType, route.Length, shift.ToteLimit);
           _totes.Add(pair.Entity, visual);
         }
         var flat = InterpolatedPosition(f, previous, alpha, pair.Entity);
@@ -95,11 +182,56 @@ namespace BottleneckShift.View {
           TotePlace.OnMachine => Look.MachineHeight,
           _ => 0f,
         };
-        var yaw = tote.Place == TotePlace.Carried && f.TryGet<Worker>(tote.Holder, out var holder) ? Look.Yaw(Look.Flat(holder.Facing)) : 0f;
-        var label = _text.Format("tote.label", tote.PartCount, Stage(tote, route));
-        visual.Update(new Vector3(flat.x, height, flat.y), yaw, tote.RouteStepsDone, label, tote.Place == TotePlace.Carried, camera, _ui);
+        var holderFound = f.TryGet<Worker>(tote.Holder, out var holder);
+        var yaw = tote.Place == TotePlace.Carried && holderFound ? Look.Yaw(Look.Flat(holder.Facing)) : 0f;
+        var partsDone = tote.Place == TotePlace.OnMachine && f.TryGet<Machine>(tote.Holder, out var machine) && machine.InRun ? machine.RunPartsDone : 0;
+        if (visual.LabelStale(tote.PartCount, tote.RouteStepsDone)) {
+          visual.SetLabel(tote.PartCount, tote.RouteStepsDone, _text.Format("tote.label", tote.PartCount, Stage(tote, route)));
+        }
+        var change = visual.Update(tote, new Vector3(flat.x, height, flat.y), yaw, partsDone, tote.Place == TotePlace.Floor, camera, _ui,
+          running, deltaTime);
+        CueTote(f, shift, tote, holderFound ? holder : default, holderFound, change, flat);
       }
       RemoveStale(_totes, v => v.Destroy());
+    }
+
+    void CueTote(Frame f, ShiftConfig shift, Tote tote, Worker holder, bool holderFound, ToteChange change, Vector2 at) {
+      if (change.PartsAdded > 0) {
+        _sounds.PlayAt(Sound.PartAdded, at.x, Mathf.Pow(SemitoneRatio, 2f * (tote.PartCount - 1)));
+        if (holderFound && f.Has<Rack>(holder.Target) && _stations.TryGetValue(holder.Target, out var rack)) {
+          var cost = shift.PartTypes[tote.PartType].RawMaterialCostCents * change.PartsAdded;
+          _popups.Show(new Vector3(rack.Center.x, rack.Height + 0.4f, rack.Center.y), _text.Format("popup.cost", _text.Euros(cost)), Look.Warn, 1.1f,
+            Look.BodyTextSize, 60f);
+          rack.KickBody(1.5f);
+        }
+        if (holderFound && _workers.TryGetValue(tote.Holder, out var worker)) {
+          worker.Visual.Bump(0.8f);
+        }
+      }
+      if (change.PickedUp) {
+        _sounds.PlayAt(Sound.ToteUp, at.x);
+      }
+      if (change.SetDown) {
+        _sounds.PlayAt(Sound.ToteDown, at.x);
+      }
+      if (change.Loaded) {
+        _sounds.PlayAt(Sound.ToteDown, at.x, 1.2f);
+        if (_stations.TryGetValue(tote.Holder, out var station)) {
+          station.KickBody(1.5f);
+        }
+      }
+    }
+
+    void CueShipping(Frame f) {
+      var g = ShiftGlobals.Read(f);
+      var shipped = g.Tally.PartsShipped;
+      if (_shippedSeen >= 0 && shipped > _shippedSeen && _dock != null) {
+        _sounds.PlayAt(Sound.Shipped, _dock.Center.x);
+        _dock.KickBody(3f);
+        _popups.Show(new Vector3(_dock.Center.x, _dock.Height + 0.3f, _dock.Center.y), _text.Format("popup.shipped", shipped - _shippedSeen), Look.Text,
+          1.4f, Look.BodyTextSize, 30f);
+      }
+      _shippedSeen = shipped;
     }
 
     string Stage(Tote tote, int[] route) {
@@ -114,22 +246,85 @@ namespace BottleneckShift.View {
       return _text.Format("tote.stage.after", machineName);
     }
 
-    void SyncWorkers(Frame f, Frame previous, float alpha, FloorConfig floor, Camera camera) {
-      var running = ShiftGlobals.Read(f).Phase == ShiftPhase.Running;
+    void SyncWorkers(Frame f, Frame previous, float alpha, FloorConfig floor, ShiftConfig shift, Camera camera, bool running, float time,
+      float deltaTime) {
       _seen.Clear();
+      _cardOrder.Clear();
       foreach (var pair in f.GetComponentIterator<Worker>()) {
         _seen.Add(pair.Entity);
         var worker = pair.Component;
-        if (!_workers.TryGetValue(pair.Entity, out var visual)) {
-          var label = _text.Format("worker.label", Look.PlayerNumber(worker.Player));
-          visual = new WorkerVisual(_root, _ui, Look.Player(worker.Player), label);
-          _workers.Add(pair.Entity, visual);
+        if (!_workers.TryGetValue(pair.Entity, out var parts)) {
+          var color = Look.Player(worker.Player);
+          parts = new WorkerParts {
+            Visual = new WorkerVisual(_root, color),
+            Card = new PromptCard(_ui, _text.Format("worker.label", Look.PlayerNumber(worker.Player)), color, _prompts.HoldWord),
+            Marker = new NextStopMarker(_root, color),
+            Player = worker.Player,
+          };
+          _workers.Add(pair.Entity, parts);
         }
         var position = InterpolatedPosition(f, previous, alpha, pair.Entity);
-        visual.Update(position, Look.Flat(worker.Facing), worker.DashTicksLeft > 0, camera, _ui);
-        ShowTarget(f, floor, visual.TargetFrame, worker, running);
+        var dashing = worker.DashTicksLeft > 0;
+        if (dashing && !parts.Dashing && running) {
+          _sounds.PlayAt(Sound.Dash, position.x);
+        }
+        parts.Dashing = dashing;
+        parts.Visual.Update(position, Look.Flat(worker.Facing), dashing, worker.Tote != EntityRef.None, worker.IsSettingUp, deltaTime);
+        ShowTarget(f, floor, parts.Visual.TargetFrame, worker, running);
+        ShowNextStop(f, shift, parts, worker, running, time, deltaTime);
+        FillCard(f, pair.Entity, parts, worker);
+        _cardOrder.Add(parts);
       }
-      RemoveStale(_workers, v => v.Destroy());
+      RemoveStale(_workers, v => {
+        v.Visual.Destroy();
+        v.Card.Destroy();
+        v.Marker.Destroy();
+      });
+      PlaceCards(camera, deltaTime);
+    }
+
+    void FillCard(Frame f, EntityRef entity, WorkerParts parts, Worker worker) {
+      var index = Look.PlayerIndex(worker.Player);
+      var seat = index < _seatOfPlayer.Length ? _seatOfPlayer[index] : null;
+      if (seat == null) {
+        parts.Card.Show(0, default, default, default, default);
+        return;
+      }
+      var carry = WorkerActions.PreviewCarry(f, entity);
+      var use = WorkerActions.PreviewUse(f, entity, pressed: true);
+      var count = _prompts.Build(carry, use, out var first, out var second);
+      parts.Card.Show(count, first, second, _prompts.CarryFace(seat.Kind), _prompts.UseFace(seat.Kind));
+    }
+
+    void PlaceCards(Camera camera, float deltaTime) {
+      _cardOrder.Sort(ByPlayer);
+      _prompts.BeginLayout();
+      var canvasSize = new Vector2(_ui.ReferenceScreenWidth, _ui.ReferenceScreenHeight);
+      foreach (var parts in _cardOrder) {
+        var feet = _ui.ToCanvas(camera.WorldToScreenPoint(parts.Visual.Position));
+        var head = _ui.ToCanvas(camera.WorldToScreenPoint(parts.Visual.Position + Vector3.up * (Look.WorkerHeight + 0.1f)));
+        var target = _prompts.Place(feet, head, parts.Card.Size, canvasSize);
+        parts.Card.Smoothed = Prompts.Smooth(parts.Card.Smoothed, target, parts.Card.Placed, deltaTime);
+        parts.Card.Placed = true;
+        parts.Card.PlaceAt(parts.Card.Smoothed, _ui.Scale, deltaTime);
+      }
+    }
+
+    void ShowNextStop(Frame f, ShiftConfig shift, WorkerParts parts, Worker worker, bool running, float time, float deltaTime) {
+      var stop = running && f.TryGet<Tote>(worker.Tote, out var tote) ? NextStopOf(shift, tote) : null;
+      if (stop == null) {
+        parts.Marker.Show(false, default, default, 0, time, deltaTime);
+        return;
+      }
+      parts.Marker.Show(true, stop.FrontEdge, stop.Front, Look.PlayerIndex(worker.Player), time, deltaTime);
+    }
+
+    StationVisual NextStopOf(ShiftConfig shift, Tote tote) {
+      var route = shift.PartTypes[tote.PartType].Route;
+      if (tote.RouteStepsDone >= route.Length) {
+        return _dock;
+      }
+      return _machineByIndex.TryGetValue(route[tote.RouteStepsDone], out var machine) ? machine : null;
     }
 
     void ShowTarget(Frame f, FloorConfig floor, TargetFrame frame, Worker worker, bool running) {
@@ -172,15 +367,34 @@ namespace BottleneckShift.View {
       if (!f.Exists(e.Worker)) {
         return;
       }
-      var position = Look.World(f.Get<Transform2D>(e.Worker).Position, Look.WorkerHeight + 0.6f);
+      var at = f.Get<Transform2D>(e.Worker).Position;
+      var position = Look.World(at, Look.WorkerHeight + 0.6f);
       _popups.Show(position, _text["refusal." + e.Reason], Look.Warn, 1.6f, Look.BodyTextSize);
+      _sounds.PlayAt(Sound.Refused, at.X.AsFloat);
+      if (_workers.TryGetValue(e.Worker, out var parts)) {
+        parts.Visual.Refused();
+      }
     }
 
-    public void ShowAtDock(Frame f, string message, Color color) {
-      foreach (var pair in f.GetComponentIterator<Dock>()) {
-        var position = Look.World(f.Get<Transform2D>(pair.Entity).Position, Look.DockHeight + 0.5f);
-        _popups.Show(position, message, color, 2.6f, Look.BigTextSize);
+    public Vector3 DockWorldPoint => _dock != null ? new Vector3(_dock.Center.x, _dock.Height + 0.5f, _dock.Center.y) : Vector3.zero;
+
+    public void ShowAtDock(string message, Color color) {
+      if (_dock == null) {
         return;
+      }
+      _popups.Show(DockWorldPoint, message, color, 2.6f, Look.BigTextSize, lift: 70f);
+      _dock.KickBody(4f);
+    }
+
+    public int MachineHumsPlaying {
+      get {
+        var count = 0;
+        foreach (var station in _stations.Values) {
+          if (station.HumPlaying) {
+            count++;
+          }
+        }
+        return count;
       }
     }
   }

@@ -74,6 +74,21 @@ namespace BottleneckShift.View {
 
     public static bool IsHeld(Seat seat, SeatAction action) => IsHeld(seat.Kind, seat.Device, action);
 
+    public static bool WasPressed(Seat seat, SeatAction action) {
+      if (seat.Device is Gamepad pad) {
+        return action switch {
+          SeatAction.Carry => pad.buttonSouth.wasPressedThisFrame,
+          SeatAction.Use => pad.buttonWest.wasPressedThisFrame,
+          SeatAction.Dash => pad.buttonEast.wasPressedThisFrame || pad.rightShoulder.wasPressedThisFrame,
+          _ => pad.startButton.wasPressedThisFrame,
+        };
+      }
+      if (seat.Device is Keyboard keyboard) {
+        return keyboard[KeysOf(seat.Kind)[action]].wasPressedThisFrame;
+      }
+      return false;
+    }
+
     public static string KeyName(SeatKind kind, SeatAction action, ScreenText text) {
       var key = KeysOf(kind)[action];
       if (text.TryGet("key." + key, out var named)) {

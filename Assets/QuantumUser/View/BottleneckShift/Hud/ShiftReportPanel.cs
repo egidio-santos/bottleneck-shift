@@ -9,12 +9,15 @@ namespace BottleneckShift.View {
     const float RowHeight = 44f;
     const float SectionGap = 16f;
     const float TopOfColumns = -120f;
+    const float FadeInSeconds = 0.25f;
 
     readonly UiKit _ui;
     readonly ScreenText _text;
     readonly RectTransform _root;
+    readonly CanvasGroup _fade;
     RectTransform _content;
     bool _filled;
+    float _shownAt;
 
     public ShiftReportPanel(UiKit ui, ScreenText text) {
       _ui = ui;
@@ -26,6 +29,9 @@ namespace BottleneckShift.View {
       var footer = ui.Text(_root, "Footer", 54, TextAnchor.MiddleCenter, Look.Good, bold: true);
       UiKit.Place(footer.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(1200f, 70f));
       footer.text = text["report.again"];
+      _fade = _root.gameObject.AddComponent<CanvasGroup>();
+      _fade.interactable = false;
+      _fade.blocksRaycasts = false;
       UiKit.Show(_root, false);
     }
 
@@ -41,7 +47,9 @@ namespace BottleneckShift.View {
       if (!_filled) {
         Fill(f);
         _filled = true;
+        _shownAt = Time.unscaledTime;
       }
+      _fade.alpha = Mathf.Clamp01((Time.unscaledTime - _shownAt) / FadeInSeconds);
     }
 
     void Fill(Frame f) {

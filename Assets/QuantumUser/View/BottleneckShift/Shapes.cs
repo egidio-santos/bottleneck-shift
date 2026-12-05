@@ -3,6 +3,7 @@ namespace BottleneckShift.View {
 
   public static class Shapes {
     static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+    static readonly MaterialPropertyBlock SharedBlock = new MaterialPropertyBlock();
 
     public static Renderer Box(Transform parent, string name, Vector3 localPosition, Vector3 size, Color color) {
       return Primitive(PrimitiveType.Cube, parent, name, localPosition, size, color);
@@ -21,9 +22,9 @@ namespace BottleneckShift.View {
     }
 
     public static void Paint(Renderer renderer, Color color) {
-      var block = new MaterialPropertyBlock();
-      block.SetColor(BaseColor, color);
-      renderer.SetPropertyBlock(block);
+      SharedBlock.Clear();
+      SharedBlock.SetColor(BaseColor, color);
+      renderer.SetPropertyBlock(SharedBlock);
     }
 
     public static Transform Group(Transform parent, string name) {

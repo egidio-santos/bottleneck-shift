@@ -17,8 +17,9 @@ machine.process = {0} s per part
 machine.setup = Setup {0} s
 machine.setFor = Set for {0}
 machine.state.empty = Empty
-machine.state.ready = Ready to run
-machine.state.wrongStep = Wrong machine
+machine.state.ready = Ready
+machine.state.wrongStep = Wrong parts
+machine.state.needsSetup = Needs setup
 machine.state.setup = Setup {0}%
 machine.state.run = Run {0} of {1}
 machine.state.blocked = Blocked
@@ -29,6 +30,16 @@ tote.stage.after = after {0}
 tote.stage.finished = finished
 
 worker.label = P{0}
+
+prompt.hold = Hold
+prompt.carry.PickUpTote = Pick up
+prompt.carry.TakeToteOffMachine = Take tote
+prompt.carry.SetToteOnMachine = Load
+prompt.carry.Ship = Ship
+prompt.carry.SetDown = Set down
+prompt.use.AddPart = Add part
+prompt.use.SetUp = Set up
+prompt.use.StartRun = Start run
 
 refusal.ToteAtLimit = Tote is full
 refusal.OtherPartType = Tote holds other parts
@@ -44,21 +55,31 @@ hud.timeLeft = Time left
 hud.cash = Cash
 hud.target = Target {0}
 hud.targetReached = Target {0} reached
+hud.soundOff = Sound off
+hud.soundOn = Sound on
 hud.seatLost = P{0} controller lost: press a button on a free one to take over
 
 order.filled = {0} / {1}
 order.due = Due in {0}
 order.late = Late by {0}
 order.price = {0} each
+order.priceFalling = {0} each ▼
 
 order.quantity = × {0}
-order.arrives = Arrives in {0}
-order.arrivesAtStart = Arrives at start
+order.arrives = In {0}
+order.arrivesAtStart = At start
 
 banner.paid = Order paid: {0}
 banner.paidLate = Order paid late: {0}
 banner.cancelled = Order cancelled: {0} × {1}
+banner.go = Go!
+banner.thirty = 30 seconds left
+banner.timeUp = Time's up!
 popup.paid = +{0}
+popup.paidOnTime = Paid!
+popup.paidLate = Paid late
+popup.cost = −{0}
+popup.shipped = {0} shipped
 popup.cancelled = Order cancelled
 
 lobby.title = Bottleneck Shift

@@ -10,14 +10,17 @@ namespace BottleneckShift.View {
     public readonly RectTransform ToteLabels;
     public readonly RectTransform WorkerLabels;
     public readonly RectTransform PopupLabels;
+    public readonly RectTransform PromptLabels;
     public readonly RectTransform Hud;
     public readonly Font Font;
+    public readonly UiSprites Sprites;
 
     readonly RectTransform _canvas;
     readonly GameObject _worldLabels;
 
     public UiKit(Transform parent) {
       Font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+      Sprites = new UiSprites();
       var canvasObject = new GameObject("Screen", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
       canvasObject.transform.SetParent(parent, false);
       var canvas = canvasObject.GetComponent<Canvas>();
@@ -32,6 +35,7 @@ namespace BottleneckShift.View {
       StationLabels = Stretch(Rect(worldLabels, "Station labels"));
       ToteLabels = Stretch(Rect(worldLabels, "Tote labels"));
       WorkerLabels = Stretch(Rect(worldLabels, "Worker labels"));
+      PromptLabels = Stretch(Rect(worldLabels, "Prompts"));
       PopupLabels = Stretch(Rect(worldLabels, "Popups"));
       Hud = Stretch(Rect(_canvas, "HUD"));
       _worldLabels = worldLabels.gameObject;
@@ -86,13 +90,32 @@ namespace BottleneckShift.View {
       return text;
     }
 
-    public static Image Box(Transform parent, string name, Color color) {
+    public static Image Box(Transform parent, string name, Color color, Sprite sprite = null) {
       var rect = Rect(parent, name);
       var image = rect.gameObject.AddComponent<Image>();
       image.color = color;
       image.raycastTarget = false;
+      if (sprite != null) {
+        image.sprite = sprite;
+        image.type = sprite.border == Vector4.zero ? Image.Type.Simple : Image.Type.Sliced;
+      }
       return image;
     }
+
+    public Image Rounded(Transform parent, string name, Color color) => Box(parent, name, color, Sprites.Rounded);
+
+    public Image Circle(Transform parent, string name, Color color) => Box(parent, name, color, Sprites.Circle);
+
+    public void Destroy() {
+      Object.Destroy(_canvas.gameObject);
+      Sprites.Destroy();
+    }
+
+    public float ReferenceScreenHeight => _canvas.rect.height;
+
+    public float ReferenceScreenWidth => _canvas.rect.width;
+
+    public Vector2 ToCanvas(Vector3 screenPoint) => new Vector2(screenPoint.x, screenPoint.y) / Scale;
 
     public static void Set(Text text, string value) {
       if (text.text != value) {

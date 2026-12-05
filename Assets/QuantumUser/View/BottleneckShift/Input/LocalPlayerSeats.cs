@@ -41,6 +41,15 @@ namespace BottleneckShift.View {
 
     bool IsStartLocked => Time.unscaledTime < _startLockedUntil;
 
+    public bool AnyCarryOrUsePressed() {
+      foreach (var seat in _bySlot) {
+        if (seat != null && !seat.IsDeviceLost && (SeatControls.WasPressed(seat, SeatAction.Carry) || SeatControls.WasPressed(seat, SeatAction.Use))) {
+          return true;
+        }
+      }
+      return false;
+    }
+
     public void PollInput(CallbackPollInput callback) {
       var seat = callback.PlayerSlot < MaxSeats ? _bySlot[callback.PlayerSlot] : null;
       var input = seat == null ? default : SeatControls.Read(seat);

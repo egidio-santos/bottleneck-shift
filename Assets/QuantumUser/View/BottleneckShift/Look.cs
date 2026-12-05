@@ -28,9 +28,25 @@ namespace BottleneckShift.View {
     public static readonly Color PipOpen = new Color(0.15f, 0.15f, 0.17f);
     public static readonly Color Finished = new Color(0.40f, 0.95f, 0.45f);
     public static readonly Color TargetBacking = new Color(0.04f, 0.04f, 0.05f);
+    public static readonly Color RawSteel = new Color(0.30f, 0.31f, 0.34f);
+    public static readonly Color SawnSteel = new Color(0.60f, 0.62f, 0.66f);
+    public static readonly Color MilledSteel = new Color(0.88f, 0.90f, 0.94f);
+    public static readonly Color MachineTrim = new Color(0.32f, 0.35f, 0.40f);
+    public static readonly Color Blade = new Color(0.80f, 0.82f, 0.86f);
+    public static readonly Color OvenDoor = new Color(0.18f, 0.16f, 0.16f);
+    public static readonly Color OvenGlow = new Color(1.00f, 0.45f, 0.10f);
+    public static readonly Color Puff = new Color(0.75f, 0.75f, 0.78f);
+    public static readonly Color LampGreen = new Color(0.25f, 1.00f, 0.35f);
+    public static readonly Color LampAmber = new Color(1.00f, 0.72f, 0.10f);
+    public static readonly Color LampRed = new Color(1.00f, 0.22f, 0.18f);
+    public static readonly Color PadCarry = new Color(0.30f, 0.68f, 0.22f);
+    public static readonly Color PadUse = new Color(0.18f, 0.45f, 0.92f);
+    public static readonly Color KeyCap = new Color(0.88f, 0.89f, 0.92f);
+    public static readonly Color KeyText = new Color(0.08f, 0.09f, 0.11f);
 
     public static readonly Color Text = new Color(0.97f, 0.97f, 0.97f);
     public static readonly Color TextDim = new Color(0.72f, 0.74f, 0.78f);
+    public static readonly Color RefusalText = new Color(0.86f, 0.78f, 0.66f);
     public static readonly Color Good = new Color(0.45f, 0.95f, 0.50f);
     public static readonly Color Warn = new Color(1.00f, 0.75f, 0.25f);
     public static readonly Color Bad = new Color(1.00f, 0.40f, 0.35f);
@@ -38,6 +54,9 @@ namespace BottleneckShift.View {
     public static readonly Color PanelSolid = new Color(0.07f, 0.08f, 0.10f, 1f);
     public static readonly Color PanelDim = new Color(0.22f, 0.24f, 0.27f, 1f);
     public static readonly Color BarBack = new Color(0.15f, 0.16f, 0.18f, 1f);
+    public static readonly Color UrgentPanel = new Color(0.42f, 0.27f, 0.04f, 0.95f);
+    public static readonly Color UrgentPanelFinal = new Color(0.50f, 0.08f, 0.06f, 0.95f);
+    public static readonly Color ArrivalFlash = new Color(0.85f, 0.85f, 0.90f, 1f);
 
     static readonly Color[] PlayerColors = {
       new Color(0.95f, 0.26f, 0.21f),
@@ -60,6 +79,10 @@ namespace BottleneckShift.View {
     public static int PlayerNumber(PlayerRef player) => PlayerIndex(player) + 1;
 
     public static Color PartType(int partType) => PartTypeColors[Mathf.Abs(partType) % PartTypeColors.Length];
+
+    static readonly float[] HumPitches = { 1.26f, 1.0f, 0.79f, 1.12f };
+
+    public static float HumPitch(int machineIndex) => HumPitches[Mathf.Abs(machineIndex) % HumPitches.Length];
 
     public static Color Darker(Color color, float factor) => new Color(color.r * factor, color.g * factor, color.b * factor, color.a);
 

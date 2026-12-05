@@ -82,6 +82,7 @@ namespace BottleneckShift.Simulation.Tests {
     }
 
     public readonly List<RefusalReason> Refusals = new List<RefusalReason>();
+    public readonly List<(EntityRef Worker, RefusalReason Reason)> RefusalsBy = new List<(EntityRef, RefusalReason)>();
     public readonly List<PaidOrder> OrdersPaid = new List<PaidOrder>();
     public readonly List<EntityRef> OrdersCancelled = new List<EntityRef>();
     public readonly List<ShiftPhase> PhaseChanges = new List<ShiftPhase>();
@@ -90,7 +91,10 @@ namespace BottleneckShift.Simulation.Tests {
       Emulator.Step(ticks);
       foreach (var e in Emulator.Events) {
         switch (e) {
-          case EventActionRefused refused: Refusals.Add(refused.Reason); break;
+          case EventActionRefused refused:
+            Refusals.Add(refused.Reason);
+            RefusalsBy.Add((refused.Worker, refused.Reason));
+            break;
           case EventOrderPaid paid: OrdersPaid.Add(new PaidOrder(paid.Order, paid.AmountCents, paid.Late)); break;
           case EventOrderCancelled cancelled: OrdersCancelled.Add(cancelled.Order); break;
           case EventShiftPhaseChanged changed: PhaseChanges.Add(changed.Phase); break;

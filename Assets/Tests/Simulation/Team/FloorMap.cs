@@ -40,7 +40,7 @@ namespace BottleneckShift.Simulation.Tests {
       FloorSize = driver.Floor.Size.ToVector2();
       WorkerRadius = driver.Worker.Radius.AsFloat;
       ToteHalf = driver.Floor.ToteSize.AsFloat / 2f;
-      SetDownDistance = WorkerActionSystem.SetDownSpot(f, Photon.Deterministic.FPVector2.Zero, Photon.Deterministic.FPVector2.Right).X.AsFloat;
+      SetDownDistance = WorkerActions.SetDownSpot(f, Photon.Deterministic.FPVector2.Zero, Photon.Deterministic.FPVector2.Right).X.AsFloat;
       PickUpDistance = ToteHalf + WorkerRadius + 0.2f;
 
       foreach (var pair in f.GetComponentIterator<PhysicsCollider2D>()) {
