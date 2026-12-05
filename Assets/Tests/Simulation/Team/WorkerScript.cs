@@ -294,6 +294,20 @@ namespace BottleneckShift.Simulation.Tests {
       yield return WorkerActivity.Handling;
     }
 
+    public IEnumerable<WorkerActivity> HoldUseFor(int ticks) {
+      SetMove(Vector2.zero);
+      if (Handicap.IsOn) {
+        foreach (var a in Pause(HoldReactionTicks(), WorkerActivity.Thinking)) yield return a;
+        ticks += HumanHandicap.Ticks(HumanHandicap.Between(Random, 0f, Handicap.HoldOverrunSecondsMax));
+      }
+      SetButton(DriverButton.Use, true);
+      for (int i = 0; i < ticks; i++) {
+        yield return WorkerActivity.Handling;
+      }
+      SetButton(DriverButton.Use, false);
+      yield return WorkerActivity.Handling;
+    }
+
     int HoldReactionTicks() => HumanHandicap.Ticks(HumanHandicap.Between(Random, Handicap.HoldReactionSecondsMin, Handicap.HoldReactionSecondsMax));
 
     int NextLetGo(int now) {

@@ -17,6 +17,7 @@ namespace BottleneckShift.Simulation.Tests {
     public bool UseToteSwap = true;
     public float StageForTheOvenSeconds = 5f;
     public float MaxOvenSecondsPerTote = float.MaxValue;
+    public bool ThrowWhenClear;
 
     public static TeamPolicy Paced => new TeamPolicy {
       Name = "paced",
@@ -25,6 +26,15 @@ namespace BottleneckShift.Simulation.Tests {
       StopReleasingInTime = true,
       MaxOvenSecondsPerTote = 16f,
     };
+
+    public static TeamPolicy PacedThrowing {
+      get {
+        var policy = Paced;
+        policy.Name = "paced, throws";
+        policy.ThrowWhenClear = true;
+        return policy;
+      }
+    }
 
     public static TeamPolicy EveryMachineBusy => new TeamPolicy {
       Name = "every machine busy",

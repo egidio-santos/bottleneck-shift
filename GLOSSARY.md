@@ -137,6 +137,10 @@ _Avoid_: Inventory penalty, clutter penalty
 The raw material cost of all Inventory still on the floor when a Shift ends.
 _Avoid_: Leftover penalty, waste
 
+**Breakage**:
+The raw material cost of Parts lost when a thrown Tote breaks.
+_Avoid_: Breakage penalty, Scrap (Scrap is a Defective Part found and thrown away)
+
 **Net profit**:
-Throughput minus Operating expense minus the Write-off over one Shift. It is the score.
+Throughput minus Operating expense minus the Write-off minus Breakage over one Shift. It is the score.
 _Avoid_: Score, points

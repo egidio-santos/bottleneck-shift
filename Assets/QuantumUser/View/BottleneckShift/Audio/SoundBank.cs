@@ -24,6 +24,10 @@ namespace BottleneckShift.View {
     ThirtySeconds,
     CountdownTick,
     ShiftEnd,
+    Throw,
+    Catch,
+    Land,
+    Break,
   }
 
   public sealed class SoundBank {
@@ -226,6 +230,42 @@ namespace BottleneckShift.View {
             SoundSynth.Tone(b, 0f, 1.2f, hz, hz * 0.985f, new[] { 1f, 0.5f, 0.3f, 0.15f, 0.08f }, 0.03f, 0.7f, 0.5f);
           }
           SoundSynth.LowPass(b, 2200f);
+          SoundSynth.Finish(b, LoudRms);
+          return b;
+        }
+        case Sound.Throw: {
+          var b = SoundSynth.Buffer(0.3f);
+          SoundSynth.Noise(b, 0f, 0.3f, 500f, 2800f, 0.05f, 0.12f, 1f, 16);
+          SoundSynth.Tone(b, 0f, 0.12f, 300f, 520f, new[] { 1f, 0.3f }, 0.004f, 0.05f, 0.35f);
+          SoundSynth.Finish(b, QuietRms);
+          return b;
+        }
+        case Sound.Catch: {
+          var b = SoundSynth.Buffer(0.22f);
+          SoundSynth.Tone(b, 0f, 0.12f, 220f, 140f, new[] { 1f, 0.4f, 0.15f }, 0.003f, 0.04f);
+          SoundSynth.Noise(b, 0f, 0.05f, 1500f, 700f, 0.001f, 0.015f, 0.5f, 17);
+          SoundSynth.Tone(b, 0.05f, 0.17f, 660f, 990f, new[] { 1f, 0.25f }, 0.004f, 0.06f, 0.55f);
+          SoundSynth.Finish(b, QuietRms * 1.2f);
+          return b;
+        }
+        case Sound.Land: {
+          var b = SoundSynth.Buffer(0.3f);
+          SoundSynth.Tone(b, 0f, 0.25f, 160f, 75f, new[] { 1f, 0.5f, 0.2f }, 0.002f, 0.07f);
+          SoundSynth.Noise(b, 0f, 0.1f, 1400f, 400f, 0.001f, 0.03f, 0.7f, 18);
+          SoundSynth.Tone(b, 0.01f, 0.12f, 1320f, 1250f, new[] { 1f, 0f, 0.4f }, 0.001f, 0.025f, 0.3f);
+          SoundSynth.Finish(b, MediumRms);
+          return b;
+        }
+        case Sound.Break: {
+          var b = SoundSynth.Buffer(0.9f);
+          SoundSynth.Noise(b, 0f, 0.7f, 3500f, 700f, 0.002f, 0.16f, 1f, 19);
+          SoundSynth.Tone(b, 0f, 0.35f, 120f, 50f, new[] { 1f, 0.6f, 0.3f }, 0.002f, 0.1f, 0.9f);
+          var clatter = new[] { 2310f, 1730f, 2890f, 1510f, 2460f, 1980f, 3150f };
+          for (int i = 0; i < clatter.Length; i++) {
+            SoundSynth.Tone(b, 0.04f + i * 0.07f + (i % 2) * 0.02f, 0.1f, clatter[i], clatter[i] * 0.97f, new[] { 1f, 0f, 0.5f, 0f, 0.25f }, 0.001f, 0.022f,
+              0.5f - i * 0.05f);
+          }
+          SoundSynth.LowPass(b, 6000f);
           SoundSynth.Finish(b, LoudRms);
           return b;
         }

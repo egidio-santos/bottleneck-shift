@@ -241,7 +241,7 @@ namespace BottleneckShift.Simulation.Tests {
                  "RunNotFinished", "PartsUnfinished", "NoRoomToSetDown" }) {
         Assert.IsTrue(carrySeen.Contains(expected), $"random play covered Carry outcome {expected}");
       }
-      foreach (var expected in new[] { "AddPart", "SetUp", "StartRun", "WorkParts", "Nothing", "ToteAtLimit", "OtherPartType", "PartsNotRaw", "NotAtThisStep",
+      foreach (var expected in new[] { "AddPart", "SetUp", "StartRun", "WorkParts", "Throw", "Nothing", "ToteAtLimit", "OtherPartType", "PartsNotRaw", "NotAtThisStep",
                  "MachineInRun", "MachineBlocked", "NoToteOnMachine" }) {
         Assert.IsTrue(useSeen.Contains(expected), $"random play covered Use outcome {expected}");
       }
@@ -421,6 +421,10 @@ namespace BottleneckShift.Simulation.Tests {
           var worked = driver.Frame.Get<Machine>(before.Target);
           Assert.IsTrue(worked.Blocked || worked.RunElapsedTicks == (machineBefore.InRun ? machineBefore.RunElapsedTicks : 0) + 1, what);
           Assert.IsTrue(after.IsWorkingParts, what);
+          break;
+        case UseAction.Throw:
+          Assert.IsTrue(after.IsAiming, what);
+          Assert.AreEqual(before.Tote, after.Tote, what);
           break;
       }
       driver.Step();

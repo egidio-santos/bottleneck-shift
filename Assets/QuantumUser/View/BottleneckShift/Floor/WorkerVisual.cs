@@ -11,6 +11,9 @@ namespace BottleneckShift.View {
     const float SpeedForFullStride = 3.5f;
     const float ShakeSeconds = 0.4f;
     const float ArmSeconds = 0.12f;
+    const float ThrowSwingSeconds = 0.25f;
+    const float WindUpDegrees = -160f;
+    const float FollowThroughDegrees = -40f;
 
     readonly Transform _root;
     readonly Transform _body;
@@ -25,6 +28,7 @@ namespace BottleneckShift.View {
     float _stride;
     float _arms;
     float _shakeUntil;
+    float _threwAt = float.NegativeInfinity;
     Punch _punch;
 
     public Vector3 Position => _root.position;
@@ -62,7 +66,12 @@ namespace BottleneckShift.View {
 
     public void Bump(float strength) => _punch.Kick(strength);
 
-    public void Update(Vector2 position, Vector2 facing, bool dashing, bool carrying, bool settingUp, bool workingParts, float deltaTime) {
+    public void Threw() {
+      _threwAt = Time.time;
+      _punch.Kick(2f);
+    }
+
+    public void Update(Vector2 position, Vector2 facing, bool dashing, bool carrying, bool aiming, bool settingUp, bool workingParts, float deltaTime) {
       var time = Time.time;
       _root.position = new Vector3(position.x, 0f, position.y);
       var facingRotation = Quaternion.Euler(0f, Look.Yaw(facing), 0f);
@@ -101,6 +110,9 @@ namespace BottleneckShift.View {
       }
       var punch = _punch.Update(deltaTime);
       _body.localPosition = new Vector3(0f, bob, 0f);
+      if (aiming) {
+        lean = -10f;
+      }
       _body.localRotation = Quaternion.Euler(dashLook ? 18f : lean, yawWiggle, 0f);
       _body.localScale = dashLook ? new Vector3(0.8f, 0.9f, 1.3f) : new Vector3(1f + punch * 0.1f, 1f - punch * 0.12f, 1f + punch * 0.1f);
 
@@ -109,8 +121,16 @@ namespace BottleneckShift.View {
       var hammer = settingUp ? Mathf.Sin(time * 14f) * 30f : 0f;
       var push = workingParts ? Mathf.Sin(time * 18f) * 22f : 0f;
       var reach = workingParts ? 1f : _arms;
-      _leftArm.localRotation = Quaternion.Euler(Mathf.Lerp(swing, -80f, reach) + hammer + push, 0f, 0f);
-      _rightArm.localRotation = Quaternion.Euler(Mathf.Lerp(-swing, -80f, reach) - hammer + push, 0f, 0f);
+      var left = Mathf.Lerp(swing, -80f, reach) + hammer + push;
+      var right = Mathf.Lerp(-swing, -80f, reach) - hammer + push;
+      var sinceThrow = (time - _threwAt) / ThrowSwingSeconds;
+      if (aiming) {
+        left = right = WindUpDegrees;
+      } else if (sinceThrow < 1f) {
+        left = right = Mathf.Lerp(WindUpDegrees, FollowThroughDegrees, Mathf.Sqrt(sinceThrow));
+      }
+      _leftArm.localRotation = Quaternion.Euler(left, 0f, 0f);
+      _rightArm.localRotation = Quaternion.Euler(right, 0f, 0f);
     }
 
     public void Destroy() {

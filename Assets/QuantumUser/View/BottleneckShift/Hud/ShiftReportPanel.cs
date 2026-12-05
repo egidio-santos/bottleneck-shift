@@ -66,6 +66,7 @@ namespace BottleneckShift.View {
       left.Row(_text["report.power"], _text.CostInEurosAndCents(money.PowerCents), Look.Text);
       left.Row(_text["report.carrying"], _text.CostInEurosAndCents(money.CarryingCostCents), Look.Text);
       left.Row(_text["report.materialLeft"], _text.CostInEurosAndCents(money.WriteOffCents), Look.Text);
+      left.Row(_text["report.breakage"], _text.CostInEurosAndCents(money.BreakageCents), Look.Text);
       left.Gap();
       left.Row(_text["report.net"], _text.EurosAndCents(money.NetProfitCents), money.NetProfitCents < 0 ? Look.Bad : Look.Good, 52);
       left.Gap();
@@ -95,6 +96,9 @@ namespace BottleneckShift.View {
       right.Row(_text["report.released"], tally.PartsReleased.ToString(), Look.Text);
       right.Row(_text["report.shipped"], tally.PartsShipped.ToString(), Look.Text);
       right.Row(_text["report.leftOnFloor"], tally.PartsInTotes.ToString(), Look.Text);
+      if (tally.PartsBroken > 0) {
+        right.Row(_text["report.broken"], tally.PartsBroken.ToString(), Look.Text);
+      }
       if (tally.PartsAtDock > 0) {
         right.Row(_text["report.atDock"], tally.PartsAtDock.ToString(), Look.Text);
       }

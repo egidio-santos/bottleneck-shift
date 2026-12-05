@@ -12,6 +12,12 @@ namespace Quantum {
     public FP FacingConeCos = FP._0_50;
     public FP CarryOffset = FP._0_50;
     public FP SetDownGap = FP._0_05;
+    public FP ThrowAimSeconds = FP._0_20;
+    public FP ThrowRange = 5;
+    public FP ThrowSpeed = 9;
+    public FP ThrowMinFlightSeconds = FP._0_10 + FP._0_05;
+    public FP ThrowAssistConeDegrees = 25;
+    public FP CatchRadius = FP._0_60;
     public AssetRef<EntityView> View;
   }
 }

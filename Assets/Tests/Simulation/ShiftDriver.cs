@@ -86,6 +86,10 @@ namespace BottleneckShift.Simulation.Tests {
     public readonly List<PaidOrder> OrdersPaid = new List<PaidOrder>();
     public readonly List<EntityRef> OrdersCancelled = new List<EntityRef>();
     public readonly List<ShiftPhase> PhaseChanges = new List<ShiftPhase>();
+    public readonly List<(EntityRef Tote, EntityRef Worker, EntityRef Target, bool Safe)> Thrown = new List<(EntityRef, EntityRef, EntityRef, bool)>();
+    public readonly List<(EntityRef Tote, EntityRef Worker, EntityRef Thrower)> Caught = new List<(EntityRef, EntityRef, EntityRef)>();
+    public readonly List<(EntityRef Tote, EntityRef Station, bool Shipped)> Landed = new List<(EntityRef, EntityRef, bool)>();
+    public readonly List<(EntityRef Struck, FPVector2 Position, int PartCount, long LostCents)> Broken = new List<(EntityRef, FPVector2, int, long)>();
 
     public void Step(int ticks = 1) {
       Emulator.Step(ticks);
@@ -98,6 +102,10 @@ namespace BottleneckShift.Simulation.Tests {
           case EventOrderPaid paid: OrdersPaid.Add(new PaidOrder(paid.Order, paid.AmountCents, paid.Late)); break;
           case EventOrderCancelled cancelled: OrdersCancelled.Add(cancelled.Order); break;
           case EventShiftPhaseChanged changed: PhaseChanges.Add(changed.Phase); break;
+          case EventToteThrown thrown: Thrown.Add((thrown.Tote, thrown.Worker, thrown.Target, thrown.Safe)); break;
+          case EventToteCaught caught: Caught.Add((caught.Tote, caught.Worker, caught.Thrower)); break;
+          case EventToteLanded landed: Landed.Add((landed.Tote, landed.Station, landed.Shipped)); break;
+          case EventToteBroken broken: Broken.Add((broken.Struck, broken.Position, broken.PartCount, broken.LostCents)); break;
         }
       }
     }
@@ -210,6 +218,66 @@ namespace BottleneckShift.Simulation.Tests {
       Frame.Unsafe.GetPointer<Transform2D>(worker)->Position = StandingPointAt(stationName);
       Frame.Unsafe.GetPointer<Worker>(worker)->Facing = -Frame.Get<Station>(Station(stationName)).Front;
       Step();
+    }
+
+    public void PlaceAt(int player, FPVector2 position, FPVector2 facing) {
+      var worker = WorkerOf(player);
+      Frame.Unsafe.GetPointer<Transform2D>(worker)->Position = position;
+      Frame.Unsafe.GetPointer<Worker>(worker)->Facing = facing.Normalized;
+      Step();
+    }
+
+    public void PlaceAtStation(int player, string stationName, FPVector2 facing) {
+      PlaceAt(player, StandingPointAt(stationName), facing);
+    }
+
+    public FPVector2 DirectionFrom(FPVector2 from, string stationName) => (PositionOf(Station(stationName)) - from).Normalized;
+
+    public EntityRef HandTote(int player, int partType, int parts, int routeStepsDone) {
+      var worker = WorkerOf(player);
+      var tote = ToteRules.CreateCarried(Frame, worker, partType);
+      var t = Frame.Unsafe.GetPointer<Tote>(tote);
+      t->PartCount = parts;
+      t->RouteStepsDone = routeStepsDone;
+      Frame.Unsafe.GetPointer<Worker>(worker)->Tote = tote;
+      for (int i = 0; i < parts; i++) {
+        Ledger.PayRelease(Frame, partType);
+      }
+      Step();
+      return tote;
+    }
+
+    public EntityRef LoadDirectly(string machineName, int partType, int parts, int routeStepsDone) {
+      var tote = ToteRules.CreateCarried(Frame, WorkerOf(0), partType);
+      var t = Frame.Unsafe.GetPointer<Tote>(tote);
+      t->PartCount = parts;
+      t->RouteStepsDone = routeStepsDone;
+      for (int i = 0; i < parts; i++) {
+        Ledger.PayRelease(Frame, partType);
+      }
+      ToteRules.LoadOnMachine(Frame, tote, Station(machineName));
+      Step();
+      return tote;
+    }
+
+    public int AimTicksNeeded => ToteThrows.AimTicksNeeded(Frame);
+
+    public bool AnyToteFlying() {
+      foreach (var pair in Frame.GetComponentIterator<Tote>()) {
+        if (pair.Component.Place == TotePlace.Flying) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    public void Throw(int player) {
+      Hold(player, DriverButton.Use, AimTicksNeeded);
+    }
+
+    public void ThrowAndWait(int player) {
+      Throw(player);
+      WaitUntil(() => !AnyToteFlying(), 2 * TicksPerSecond, "the thrown Tote comes down");
     }
 
     public void WalkTo(int player, string stationName) {

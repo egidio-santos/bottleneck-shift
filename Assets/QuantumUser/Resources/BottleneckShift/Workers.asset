@@ -36,6 +36,18 @@ MonoBehaviour:
     RawValue: 32768
   SetDownGap:
     RawValue: 3277
+  ThrowAimSeconds:
+    RawValue: 13107
+  ThrowRange:
+    RawValue: 327680
+  ThrowSpeed:
+    RawValue: 589824
+  ThrowMinFlightSeconds:
+    RawValue: 9830
+  ThrowAssistConeDegrees:
+    RawValue: 1638400
+  CatchRadius:
+    RawValue: 39322
   View:
     Id:
       Value: 0

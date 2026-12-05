@@ -9,11 +9,14 @@ namespace BottleneckShift.View {
     const float TargetMarginPerPlayer = 0.2f;
     const float PanelGap = 12f;
     const float SemitoneRatio = 1.0594631f;
+    const float AimLift = 0.5f;
+    const float MarkerLift = 0.03f;
 
     sealed class WorkerParts {
       public WorkerVisual Visual;
       public PromptCard Card;
       public NextStopMarker Marker;
+      public AimPreview Aim;
       public PlayerRef Player;
       public bool Dashing;
     }
@@ -24,6 +27,7 @@ namespace BottleneckShift.View {
     readonly Sounds _sounds;
     readonly Popups _popups;
     readonly Prompts _prompts;
+    readonly BreakBursts _bursts;
     readonly string[] _panelValues;
     readonly Dictionary<EntityRef, StationVisual> _stations = new Dictionary<EntityRef, StationVisual>();
     readonly Dictionary<EntityRef, ToteVisual> _totes = new Dictionary<EntityRef, ToteVisual>();
@@ -51,6 +55,7 @@ namespace BottleneckShift.View {
       _sounds = sounds;
       _popups = new Popups(ui);
       _prompts = new Prompts(text);
+      _bursts = new BreakBursts(_root);
       _panelValues = new[] {
         text["machine.state.empty"], text["machine.state.ready"], text["machine.state.wrongStep"], text["machine.state.needsSetup"],
         text.Format("machine.state.setup", 100), text.Format("machine.state.run", 6, 6), text["machine.state.blocked"],
@@ -76,6 +81,7 @@ namespace BottleneckShift.View {
       SyncTotes(f, previous, alpha, shift, floor, camera, running, deltaTime);
       CueShipping(f);
       SyncWorkers(f, previous, alpha, floor, shift, camera, running, time, deltaTime);
+      _bursts.Update(time, deltaTime);
       _popups.Update(camera);
     }
 
@@ -180,19 +186,20 @@ namespace BottleneckShift.View {
           _totes.Add(pair.Entity, visual);
         }
         var flat = InterpolatedPosition(f, previous, alpha, pair.Entity);
+        var holderFound = f.TryGet<Worker>(tote.Holder, out var holder);
         var height = tote.Place switch {
-          TotePlace.Carried => Look.CarryHeight,
+          TotePlace.Carried => holderFound && holder.IsAiming ? Look.CarryHeight + AimLift : Look.CarryHeight,
           TotePlace.OnMachine => Look.MachineHeight,
+          TotePlace.Flying => FlightHeight(f, tote, flat),
           _ => 0f,
         };
-        var holderFound = f.TryGet<Worker>(tote.Holder, out var holder);
         var yaw = tote.Place == TotePlace.Carried && holderFound ? Look.Yaw(Look.Flat(holder.Facing)) : 0f;
         var partsDone = tote.Place == TotePlace.OnMachine && f.TryGet<Machine>(tote.Holder, out var machine) && machine.InRun ? machine.RunPartsDone : 0;
         if (visual.LabelStale(tote.PartCount, tote.RouteStepsDone)) {
           visual.SetLabel(tote.PartCount, tote.RouteStepsDone, _text.Format("tote.label", tote.PartCount, Stage(tote, route)));
         }
-        var change = visual.Update(tote, new Vector3(flat.x, height, flat.y), yaw, partsDone, tote.Place == TotePlace.Floor, camera, _ui,
-          running, deltaTime);
+        var change = visual.Update(tote, new Vector3(flat.x, height, flat.y), yaw, partsDone, tote.Place == TotePlace.Floor,
+          tote.Place == TotePlace.Flying ? SurfaceHeightAt(flat) : 0f, camera, _ui, running, deltaTime);
         CueTote(f, shift, tote, holderFound ? holder : default, holderFound, change, flat);
       }
       RemoveStale(_totes, v => v.Destroy());
@@ -262,6 +269,7 @@ namespace BottleneckShift.View {
             Visual = new WorkerVisual(_root, color),
             Card = new PromptCard(_ui, _text.Format("worker.label", Look.PlayerNumber(worker.Player)), color, _prompts.HoldWord),
             Marker = new NextStopMarker(_root, color),
+            Aim = new AimPreview(_root, color),
             Player = worker.Player,
           };
           _workers.Add(pair.Entity, parts);
@@ -272,8 +280,10 @@ namespace BottleneckShift.View {
           _sounds.PlayAt(Sound.Dash, position.x);
         }
         parts.Dashing = dashing;
-        parts.Visual.Update(position, Look.Flat(worker.Facing), dashing, worker.Tote != EntityRef.None, worker.IsSettingUp, worker.IsWorkingParts, deltaTime);
+        parts.Visual.Update(position, Look.Flat(worker.Facing), dashing, worker.Tote != EntityRef.None, worker.IsAiming, worker.IsSettingUp,
+          worker.IsWorkingParts, deltaTime);
         ShowTarget(f, floor, parts.Visual.TargetFrame, worker, running);
+        ShowAim(f, pair.Entity, parts.Aim, worker, running, time);
         ShowNextStop(f, shift, parts, worker, running, time, deltaTime);
         FillCard(f, pair.Entity, parts, worker);
         _cardOrder.Add(parts);
@@ -282,6 +292,7 @@ namespace BottleneckShift.View {
         v.Visual.Destroy();
         v.Card.Destroy();
         v.Marker.Destroy();
+        v.Aim.Destroy();
       });
       PlaceCards(camera, deltaTime);
     }
@@ -333,6 +344,10 @@ namespace BottleneckShift.View {
 
     void ShowTarget(Frame f, FloorConfig floor, TargetFrame frame, Worker worker, bool running) {
       var margin = TargetMargin + TargetMarginPerPlayer * Look.PlayerIndex(worker.Player);
+      if (worker.IsAiming) {
+        frame.Hide();
+        return;
+      }
       if (running && _stations.TryGetValue(worker.Target, out var station)) {
         frame.Show(station.Center, station.HalfSize, 0f, margin);
         return;
@@ -377,6 +392,81 @@ namespace BottleneckShift.View {
       _sounds.PlayAt(Sound.Refused, at.X.AsFloat);
       if (_workers.TryGetValue(e.Worker, out var parts)) {
         parts.Visual.Refused();
+      }
+    }
+
+    void ShowAim(Frame f, EntityRef entity, AimPreview preview, Worker worker, bool running, float time) {
+      if (!running || !worker.IsAiming) {
+        preview.Hide();
+        return;
+      }
+      var aim = ToteThrows.Aim(f, entity);
+      var from = Look.World(aim.From, Look.CarryHeight + AimLift);
+      var arcEnd = Look.World(aim.Landing, ArcEndHeight(f, aim.Target));
+      var marker = Look.World(aim.Landing, (f.Has<Worker>(aim.Target) ? 0f : arcEnd.y) + MarkerLift);
+      preview.Show(from, arcEnd, marker, aim.IsSafe, time);
+    }
+
+    float FlightHeight(Frame f, Tote tote, Vector2 flat) {
+      var from = Look.Flat(tote.FlightFrom);
+      var to = Look.Flat(tote.FlightTo);
+      var start = new Vector3(from.x, Look.CarryHeight + AimLift, from.y);
+      var end = new Vector3(to.x, ArcEndHeight(f, tote.FlightTarget), to.y);
+      return ThrowArc.Point(start, end, ThrowArc.Progress(from, to, flat)).y;
+    }
+
+    float SurfaceHeightAt(Vector2 flat) {
+      var height = 0f;
+      foreach (var station in _stations.Values) {
+        var offset = flat - station.Center;
+        if (Mathf.Abs(offset.x) <= station.HalfSize.x && Mathf.Abs(offset.y) <= station.HalfSize.y) {
+          height = Mathf.Max(height, station.Height);
+        }
+      }
+      return height;
+    }
+
+    float ArcEndHeight(Frame f, EntityRef target) {
+      if (_stations.TryGetValue(target, out var station)) {
+        return station.Height;
+      }
+      return f.Has<Worker>(target) ? Look.CarryHeight : 0f;
+    }
+
+    public void ShowThrown(EventToteThrown e) {
+      if (_workers.TryGetValue(e.Worker, out var parts)) {
+        parts.Visual.Threw();
+        _sounds.PlayAt(Sound.Throw, parts.Visual.Position.x);
+      }
+    }
+
+    public void ShowCaught(EventToteCaught e) {
+      if (_workers.TryGetValue(e.Worker, out var parts)) {
+        parts.Visual.Bump(2f);
+        _sounds.PlayAt(Sound.Catch, parts.Visual.Position.x);
+      }
+      if (_totes.TryGetValue(e.Tote, out var tote)) {
+        tote.Kick(3f);
+      }
+    }
+
+    public void ShowLanded(EventToteLanded e) {
+      _sounds.PlayAt(Sound.Land, e.Position.X.AsFloat);
+      if (_stations.TryGetValue(e.Station, out var station)) {
+        station.KickBody(2.5f);
+      }
+      if (_totes.TryGetValue(e.Tote, out var tote)) {
+        tote.Kick(4f);
+      }
+    }
+
+    public void ShowBroken(EventToteBroken e) {
+      var at = Look.World(e.Position, ArcEndHeight(e.Game.Frames.Predicted, e.Struck));
+      _bursts.Burst(at, Look.PartType(e.PartType), e.PartCount, Time.time);
+      _sounds.PlayAt(Sound.Break, at.x);
+      _popups.Show(at + Vector3.up * 0.4f, _text.Format("popup.broken", _text.Euros(-e.LostCents)), Look.Bad, 2.4f, Look.BigTextSize, 60f);
+      if (_stations.TryGetValue(e.Struck, out var station)) {
+        station.KickBody(3f);
       }
     }
 

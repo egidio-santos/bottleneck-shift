@@ -16,6 +16,20 @@ namespace BottleneckShift.Simulation.Tests {
     }
 
     [Test]
+    public void PacedTeam_ThrowingWhenTheLineIsClear_AgainstPlainPaced([Values(1, 2, 3)] int seed) {
+      var runs = new List<ShiftMeasurement>();
+      for (int workers = 1; workers <= ShiftDriver.MaxPlayers; workers++) {
+        runs.Add(TeamShift.Play(workers, TeamPolicy.Paced, HumanHandicap.Human(seed)));
+        runs.Add(TeamShift.Play(workers, TeamPolicy.PacedThrowing, HumanHandicap.Human(seed)));
+      }
+      ShiftMeasurement.Write($"paced-throwing-human-seed{seed}.md", runs);
+      var summary = runs.Select(r => $"| {r.Label} | {r.Money.NetProfitCents / 100.0:0.00} | {r.MeanPurposefulShare * 100f:0}% | {r.Money.BreakageCents / 100.0:0.00} | {r.Tally.TotesThrown} | {r.Tally.TotesBroken} |");
+      System.IO.File.WriteAllLines(System.IO.Path.Combine(ShiftMeasurement.ReportFolder, $"paced-throwing-summary-seed{seed}.md"),
+        new[] { "| Run | Net profit | Purposeful mean | Breakage | Totes thrown | Totes broken |", "| --- | --- | --- | --- | --- | --- |" }.Concat(summary));
+      Assert.That(runs.All(r => r.ShiftTicks > 0));
+    }
+
+    [Test]
     public void EveryTeam_WithoutHandicap() {
       var runs = MeasureEveryTeam(HumanHandicap.None);
       ShiftMeasurement.Write("every-team-scripted.md", runs);

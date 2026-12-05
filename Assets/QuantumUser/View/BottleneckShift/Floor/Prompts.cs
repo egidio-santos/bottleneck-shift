@@ -83,8 +83,7 @@ namespace BottleneckShift.View {
 
     string UseWord(UseAction action, string workVerb) => action == UseAction.WorkParts && workVerb != null ? workVerb : _use[(int)action];
 
-    static bool IsHeld(UseAction action) => action == UseAction.SetUp || action == UseAction.WorkParts;
-
+    static bool IsHeld(UseAction action) => action == UseAction.SetUp || action == UseAction.WorkParts || action == UseAction.Throw;
 
     static void Put(ref int count, ref PromptLine first, ref PromptLine second, PromptLine line) {
       if (count == 0) {

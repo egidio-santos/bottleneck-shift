@@ -5,6 +5,14 @@ namespace Quantum {
       f.Global->Tally.PartsReleased += 1;
     }
 
+    public static long Break(Frame f, int partType, int partCount) {
+      var lostCents = ShiftAssets.Shift(f).PartTypes[partType].RawMaterialCostCents * partCount;
+      f.Global->Money.BreakageCents += lostCents;
+      f.Global->Tally.PartsBroken += partCount;
+      f.Global->Tally.TotesBroken += 1;
+      return lostCents;
+    }
+
     public static void AccrueRunningTick(Frame f) {
       var money = &f.Global->Money;
       money->WorkerTicks += WorkerRoster.Count(f);
@@ -14,7 +22,7 @@ namespace Quantum {
 
     public static void CountParts(Frame f) {
       var tally = &f.Global->Tally;
-      tally->PartsInInventory = tally->PartsReleased - tally->PartsSold;
+      tally->PartsInInventory = tally->PartsReleased - tally->PartsSold - tally->PartsBroken;
 
       var inTotes = 0;
       foreach (var pair in f.Unsafe.GetComponentBlockIterator<Tote>()) {
@@ -46,8 +54,8 @@ namespace Quantum {
       money->PowerCents = money->PowerTicks * shift.PowerCentsPerMinute / ticksPerMinute;
       money->CarryingCostCents = money->InventoryPartTicks * shift.CarryingCostCentsPerPartMinute / ticksPerMinute;
       money->OperatingExpenseCents = money->WageCents + money->PowerCents + money->CarryingCostCents;
-      money->WriteOffCents = money->RawMaterialReleasedCents - money->RawMaterialSoldCents;
-      money->NetProfitCents = money->ThroughputCents - money->OperatingExpenseCents - money->WriteOffCents;
+      money->WriteOffCents = money->RawMaterialReleasedCents - money->RawMaterialSoldCents - money->BreakageCents;
+      money->NetProfitCents = money->ThroughputCents - money->OperatingExpenseCents - money->WriteOffCents - money->BreakageCents;
       f.Global->ProfitTargetReached = money->NetProfitCents >= f.Global->ProfitTargetCents;
     }
   }

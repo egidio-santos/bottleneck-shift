@@ -30,6 +30,21 @@ namespace Quantum {
       return tote->RouteStepsDone < route.Length && route[tote->RouteStepsDone] == machineIndex;
     }
 
+    public static void LoadOnMachine(Frame f, EntityRef tote, EntityRef machineEntity) {
+      var machine = f.Unsafe.GetPointer<Machine>(machineEntity);
+      machine->Tote = tote;
+      machine->Blocked = false;
+      Place(f, tote, TotePlace.OnMachine, machineEntity);
+    }
+
+    public static void Ship(Frame f, EntityRef toteEntity) {
+      var tote = f.Unsafe.GetPointer<Tote>(toteEntity);
+      var partType = tote->PartType;
+      var partCount = tote->PartCount;
+      f.Destroy(toteEntity);
+      OrderBook.Ship(f, partType, partCount);
+    }
+
     public static void Place(Frame f, EntityRef tote, TotePlace place, EntityRef holder) {
       var t = f.Unsafe.GetPointer<Tote>(tote);
       t->Place = place;

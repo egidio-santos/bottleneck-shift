@@ -8,7 +8,8 @@ namespace Quantum {
     SetToteOnMachine,
     Ship,
     SetDown,
-    SwapTotes
+    SwapTotes,
+    CancelThrow
   }
 
   public enum UseAction {
@@ -16,7 +17,8 @@ namespace Quantum {
     AddPart,
     SetUp,
     StartRun,
-    WorkParts
+    WorkParts,
+    Throw
   }
 
   public readonly struct CarryPreview {
@@ -56,6 +58,9 @@ namespace Quantum {
       if (f.Global->Phase != ShiftPhase.Running || !f.Unsafe.TryGetPointer<Worker>(workerEntity, out var worker)) {
         return CarryPreview.Nothing;
       }
+      if (worker->IsAiming) {
+        return CarryPreview.Does(CarryAction.CancelThrow);
+      }
       var target = worker->Target;
       if (worker->Tote == EntityRef.None) {
         return PreviewPickUp(f, target);
@@ -91,6 +96,9 @@ namespace Quantum {
       if (f.Global->Phase != ShiftPhase.Running || !f.Unsafe.TryGetPointer<Worker>(workerEntity, out var worker)) {
         return UsePreview.Nothing;
       }
+      if (worker->IsAiming) {
+        return UsePreview.Does(UseAction.Throw);
+      }
       var target = worker->Target;
       if (f.Unsafe.TryGetPointer<Rack>(target, out var rack)) {
         return pressed ? PreviewRelease(f, worker, rack->PartType) : UsePreview.Nothing;
@@ -98,7 +106,7 @@ namespace Quantum {
       if (f.Unsafe.TryGetPointer<Machine>(target, out var machine)) {
         return PreviewMachine(f, machine, pressed);
       }
-      return UsePreview.Nothing;
+      return pressed && worker->Tote != EntityRef.None ? UsePreview.Does(UseAction.Throw) : UsePreview.Nothing;
     }
 
     static UsePreview PreviewRelease(Frame f, Worker* worker, int partType) {

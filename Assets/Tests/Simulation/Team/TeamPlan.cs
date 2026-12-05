@@ -56,6 +56,8 @@ namespace BottleneckShift.Simulation.Tests {
     const float HandlingBetweenMachinesSeconds = 4f;
     const float CarryToDockSeconds = 5f;
     const float SetupSkipBonusSeconds = 6f;
+    const float MinThrowMetres = 1.5f;
+    const float ThrowRangeMarginMetres = 0.5f;
 
     static readonly Vector2[] Sides = { Vector2.down, Vector2.up, Vector2.left, Vector2.right };
 
@@ -257,6 +259,12 @@ namespace BottleneckShift.Simulation.Tests {
       for (int tries = 0; tries < 60 && w.IsCarrying; tries++) {
         var tote = w.Carried;
         var state = F.Get<Tote>(tote);
+        if (Policy.ThrowWhenClear) {
+          foreach (var a in ThrowIfClear(w)) yield return a;
+          if (!w.IsCarrying) {
+            yield break;
+          }
+        }
         if (IsFinished(state)) {
           foreach (var a in Ship(w)) yield return a;
           continue;
@@ -286,6 +294,37 @@ namespace BottleneckShift.Simulation.Tests {
         foreach (var a in SetDownAt(w, Map.ToteSpots[spot])) yield return a;
         Claims.Drop(TeamClaims.Spot(spot), w);
       }
+    }
+
+    IEnumerable<WorkerActivity> ThrowIfClear(WorkerScript w) {
+      var tote = F.Get<Tote>(w.Carried);
+      var finished = IsFinished(tote);
+      var m = finished ? -1 : NextMachineOf(tote);
+      var target = finished ? Map.Dock.Entity : Map.Machines[m].Entity;
+      if (!finished && (MachineAt(m).Tote != EntityRef.None || MoreUrgentToteWaits(m, w.Carried, w) || !Claims.Take(TeamClaims.Feed(m), w))) {
+        yield break;
+      }
+      var center = F.Get<Transform2D>(target).Position.ToVector2();
+      var distance = (center - w.Position).magnitude;
+      if (distance >= MinThrowMetres && distance <= Driver.Worker.ThrowRange.AsFloat - ThrowRangeMarginMetres) {
+        foreach (var a in w.Face(center)) yield return a;
+        var aim = ToteThrows.Aim(F, w.Entity);
+        var clear = WorkerActions.PreviewUse(F, w.Entity, true).Action == UseAction.Throw && aim.IsSafe && aim.Target == target;
+        if (clear) {
+          foreach (var a in w.HoldUseFor(Driver.AimTicksNeeded)) yield return a;
+          while (Driver.AnyToteFlying()) {
+            yield return WorkerActivity.Handling;
+          }
+        }
+      }
+      if (finished) {
+        yield break;
+      }
+      if (w.IsCarrying || MachineAt(m).Tote == EntityRef.None || (MachineAt(m).HandOperated && !StagesFor(w).Contains(FeedStage(m)))) {
+        Claims.Drop(TeamClaims.Feed(m), w);
+        yield break;
+      }
+      foreach (var a in RunMachine(w, m)) yield return a;
     }
 
     IEnumerable<WorkerActivity> Ship(WorkerScript w) {

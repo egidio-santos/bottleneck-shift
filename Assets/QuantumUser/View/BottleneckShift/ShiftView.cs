@@ -48,6 +48,10 @@ namespace BottleneckShift.View {
       QuantumEvent.Subscribe(this, (EventOrderPaid e) => OnOrderPaid(e));
       QuantumEvent.Subscribe(this, (EventOrderCancelled e) => OnOrderCancelled(e));
       QuantumEvent.Subscribe(this, (EventShiftPhaseChanged e) => _hud.OnPhaseChanged(e.Phase));
+      QuantumEvent.Subscribe(this, (EventToteThrown e) => _floor.ShowThrown(e));
+      QuantumEvent.Subscribe(this, (EventToteCaught e) => _floor.ShowCaught(e));
+      QuantumEvent.Subscribe(this, (EventToteLanded e) => _floor.ShowLanded(e));
+      QuantumEvent.Subscribe(this, (EventToteBroken e) => _floor.ShowBroken(e));
     }
 
     void OnDestroy() {

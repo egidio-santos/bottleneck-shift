@@ -173,6 +173,148 @@ namespace Quantum {
       }
     }
   }
+  public unsafe partial class EventToteThrown : EventBase {
+    public EntityRef Tote;
+    public EntityRef Worker;
+    public EntityRef Target;
+    public FPVector2 Landing;
+    public QBoolean Safe;
+    protected EventToteThrown(Int32 id, EventFlags flags) : 
+        base(id, flags) {
+    }
+    public EventToteThrown() : 
+        base(ID, EventFlags.Server|EventFlags.Client) {
+    }
+    public new QuantumGame Game {
+      get {
+        return (QuantumGame)base.Game;
+      }
+      set {
+        base.Game = value;
+      }
+    }
+    public new static Int32 ID {
+      get {
+        return Statics.EventRegistry.IdEventToteThrown;
+      }
+    }
+    public override Int32 GetHashCode() {
+      unchecked {
+        var hash = 958400013;
+        hash = hash * 31 + Tote.GetHashCode();
+        hash = hash * 31 + Worker.GetHashCode();
+        hash = hash * 31 + Target.GetHashCode();
+        hash = hash * 31 + Landing.GetHashCode();
+        hash = hash * 31 + Safe.GetHashCode();
+        return hash;
+      }
+    }
+  }
+  public unsafe partial class EventToteCaught : EventBase {
+    public EntityRef Tote;
+    public EntityRef Worker;
+    public EntityRef Thrower;
+    protected EventToteCaught(Int32 id, EventFlags flags) : 
+        base(id, flags) {
+    }
+    public EventToteCaught() : 
+        base(ID, EventFlags.Server|EventFlags.Client) {
+    }
+    public new QuantumGame Game {
+      get {
+        return (QuantumGame)base.Game;
+      }
+      set {
+        base.Game = value;
+      }
+    }
+    public new static Int32 ID {
+      get {
+        return Statics.EventRegistry.IdEventToteCaught;
+      }
+    }
+    public override Int32 GetHashCode() {
+      unchecked {
+        var hash = 169280327;
+        hash = hash * 31 + Tote.GetHashCode();
+        hash = hash * 31 + Worker.GetHashCode();
+        hash = hash * 31 + Thrower.GetHashCode();
+        return hash;
+      }
+    }
+  }
+  public unsafe partial class EventToteLanded : EventBase {
+    public EntityRef Tote;
+    public EntityRef Station;
+    public FPVector2 Position;
+    public QBoolean Shipped;
+    protected EventToteLanded(Int32 id, EventFlags flags) : 
+        base(id, flags) {
+    }
+    public EventToteLanded() : 
+        base(ID, EventFlags.Server|EventFlags.Client) {
+    }
+    public new QuantumGame Game {
+      get {
+        return (QuantumGame)base.Game;
+      }
+      set {
+        base.Game = value;
+      }
+    }
+    public new static Int32 ID {
+      get {
+        return Statics.EventRegistry.IdEventToteLanded;
+      }
+    }
+    public override Int32 GetHashCode() {
+      unchecked {
+        var hash = 1575461299;
+        hash = hash * 31 + Tote.GetHashCode();
+        hash = hash * 31 + Station.GetHashCode();
+        hash = hash * 31 + Position.GetHashCode();
+        hash = hash * 31 + Shipped.GetHashCode();
+        return hash;
+      }
+    }
+  }
+  public unsafe partial class EventToteBroken : EventBase {
+    public EntityRef Struck;
+    public FPVector2 Position;
+    public Int32 PartType;
+    public Int32 PartCount;
+    public Int64 LostCents;
+    protected EventToteBroken(Int32 id, EventFlags flags) : 
+        base(id, flags) {
+    }
+    public EventToteBroken() : 
+        base(ID, EventFlags.Server|EventFlags.Client) {
+    }
+    public new QuantumGame Game {
+      get {
+        return (QuantumGame)base.Game;
+      }
+      set {
+        base.Game = value;
+      }
+    }
+    public new static Int32 ID {
+      get {
+        return Statics.EventRegistry.IdEventToteBroken;
+      }
+    }
+    public override Int32 GetHashCode() {
+      unchecked {
+        var hash = 1515507942;
+        hash = hash * 31 + Struck.GetHashCode();
+        hash = hash * 31 + Position.GetHashCode();
+        hash = hash * 31 + PartType.GetHashCode();
+        hash = hash * 31 + PartCount.GetHashCode();
+        hash = hash * 31 + LostCents.GetHashCode();
+        return hash;
+      }
+    }
+  }
   public unsafe partial class Frame {
     public unsafe partial struct FrameEvents {
       public EventShiftPhaseChanged ShiftPhaseChanged(ShiftPhase Phase) {
@@ -203,6 +345,43 @@ namespace Quantum {
         _f.AddEvent(ev);
         return ev;
       }
+      public EventToteThrown ToteThrown(EntityRef Tote, EntityRef Worker, EntityRef Target, FPVector2 Landing, QBoolean Safe) {
+        var ev = _f.Context.AcquireEvent<EventToteThrown>(EventToteThrown.ID);
+        ev.Tote = Tote;
+        ev.Worker = Worker;
+        ev.Target = Target;
+        ev.Landing = Landing;
+        ev.Safe = Safe;
+        _f.AddEvent(ev);
+        return ev;
+      }
+      public EventToteCaught ToteCaught(EntityRef Tote, EntityRef Worker, EntityRef Thrower) {
+        var ev = _f.Context.AcquireEvent<EventToteCaught>(EventToteCaught.ID);
+        ev.Tote = Tote;
+        ev.Worker = Worker;
+        ev.Thrower = Thrower;
+        _f.AddEvent(ev);
+        return ev;
+      }
+      public EventToteLanded ToteLanded(EntityRef Tote, EntityRef Station, FPVector2 Position, QBoolean Shipped) {
+        var ev = _f.Context.AcquireEvent<EventToteLanded>(EventToteLanded.ID);
+        ev.Tote = Tote;
+        ev.Station = Station;
+        ev.Position = Position;
+        ev.Shipped = Shipped;
+        _f.AddEvent(ev);
+        return ev;
+      }
+      public EventToteBroken ToteBroken(EntityRef Struck, FPVector2 Position, Int32 PartType, Int32 PartCount, Int64 LostCents) {
+        var ev = _f.Context.AcquireEvent<EventToteBroken>(EventToteBroken.ID);
+        ev.Struck = Struck;
+        ev.Position = Position;
+        ev.PartType = PartType;
+        ev.PartCount = PartCount;
+        ev.LostCents = LostCents;
+        _f.AddEvent(ev);
+        return ev;
+      }
     }
   }
   unsafe partial class Statics {
@@ -211,6 +390,10 @@ namespace Quantum {
       public Int32 IdEventOrderPaid;
       public Int32 IdEventOrderCancelled;
       public Int32 IdEventActionRefused;
+      public Int32 IdEventToteThrown;
+      public Int32 IdEventToteCaught;
+      public Int32 IdEventToteLanded;
+      public Int32 IdEventToteBroken;
     }
   }
   unsafe partial class Statics {
@@ -221,6 +404,10 @@ namespace Quantum {
         registry.Register<EventOrderPaid>(id => registry.IdEventOrderPaid = id);
         registry.Register<EventOrderCancelled>(id => registry.IdEventOrderCancelled = id);
         registry.Register<EventActionRefused>(id => registry.IdEventActionRefused = id);
+        registry.Register<EventToteThrown>(id => registry.IdEventToteThrown = id);
+        registry.Register<EventToteCaught>(id => registry.IdEventToteCaught = id);
+        registry.Register<EventToteLanded>(id => registry.IdEventToteLanded = id);
+        registry.Register<EventToteBroken>(id => registry.IdEventToteBroken = id);
         return registry;
       }
     }

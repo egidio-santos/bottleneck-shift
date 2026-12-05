@@ -213,6 +213,7 @@ namespace Quantum.Prototypes {
     public Int64 CarryingCostCents;
     public Int64 OperatingExpenseCents;
     public Int64 WriteOffCents;
+    public Int64 BreakageCents;
     public Int64 NetProfitCents;
     partial void MaterializeUser(Frame frame, ref Quantum.ShiftMoney result, in PrototypeMaterializationContext context);
     public void Materialize(Frame frame, ref Quantum.ShiftMoney result, in PrototypeMaterializationContext context = default) {
@@ -228,6 +229,7 @@ namespace Quantum.Prototypes {
       result.CarryingCostCents = this.CarryingCostCents;
       result.OperatingExpenseCents = this.OperatingExpenseCents;
       result.WriteOffCents = this.WriteOffCents;
+      result.BreakageCents = this.BreakageCents;
       result.NetProfitCents = this.NetProfitCents;
       MaterializeUser(frame, ref result, in context);
     }
@@ -241,6 +243,9 @@ namespace Quantum.Prototypes {
     public Int32 PartsInInventory;
     public Int32 PartsInTotes;
     public Int32 PartsAtDock;
+    public Int32 PartsBroken;
+    public Int32 TotesThrown;
+    public Int32 TotesBroken;
     public Int32 OrdersCompleted;
     public Int32 OrdersCompletedLate;
     public Int32 OrdersCancelled;
@@ -253,6 +258,9 @@ namespace Quantum.Prototypes {
       result.PartsInInventory = this.PartsInInventory;
       result.PartsInTotes = this.PartsInTotes;
       result.PartsAtDock = this.PartsAtDock;
+      result.PartsBroken = this.PartsBroken;
+      result.TotesThrown = this.TotesThrown;
+      result.TotesBroken = this.TotesBroken;
       result.OrdersCompleted = this.OrdersCompleted;
       result.OrdersCompletedLate = this.OrdersCompletedLate;
       result.OrdersCancelled = this.OrdersCancelled;
@@ -289,6 +297,12 @@ namespace Quantum.Prototypes {
     public Int32 RouteStepsDone;
     public Quantum.QEnum32<TotePlace> Place;
     public MapEntityId Holder;
+    public FPVector2 FlightFrom;
+    public FPVector2 FlightTo;
+    public Int32 FlightTicks;
+    public Int32 FlightElapsedTicks;
+    public MapEntityId FlightTarget;
+    public MapEntityId Thrower;
     public override Boolean AddToEntity(FrameBase f, EntityRef entity, in PrototypeMaterializationContext context) {
       Quantum.Tote component = default;
       Materialize((Frame)f, ref component, in context);
@@ -300,6 +314,12 @@ namespace Quantum.Prototypes {
       result.RouteStepsDone = this.RouteStepsDone;
       result.Place = this.Place;
       PrototypeValidator.FindMapEntity(this.Holder, in context, out result.Holder);
+      result.FlightFrom = this.FlightFrom;
+      result.FlightTo = this.FlightTo;
+      result.FlightTicks = this.FlightTicks;
+      result.FlightElapsedTicks = this.FlightElapsedTicks;
+      PrototypeValidator.FindMapEntity(this.FlightTarget, in context, out result.FlightTarget);
+      PrototypeValidator.FindMapEntity(this.Thrower, in context, out result.Thrower);
     }
   }
   [System.SerializableAttribute()]
@@ -313,6 +333,7 @@ namespace Quantum.Prototypes {
     public Int32 DashCooldownTicksLeft;
     public QBoolean IsSettingUp;
     public QBoolean IsWorkingParts;
+    public Int32 AimTicks;
     public override Boolean AddToEntity(FrameBase f, EntityRef entity, in PrototypeMaterializationContext context) {
       Quantum.Worker component = default;
       Materialize((Frame)f, ref component, in context);
@@ -327,6 +348,7 @@ namespace Quantum.Prototypes {
       result.DashCooldownTicksLeft = this.DashCooldownTicksLeft;
       result.IsSettingUp = this.IsSettingUp;
       result.IsWorkingParts = this.IsWorkingParts;
+      result.AimTicks = this.AimTicks;
     }
   }
 }

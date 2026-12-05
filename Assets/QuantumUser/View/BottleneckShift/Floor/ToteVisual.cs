@@ -15,12 +15,16 @@ namespace BottleneckShift.View {
     const int Columns = 3;
     const float Spacing = 0.175f;
     const float HoleSize = 0.05f;
+    const float SpinDegreesPerSecond = 420f;
+    const float ShadowShrinkPerMetre = 0.35f;
 
     readonly Transform _root;
     readonly Transform _body;
     readonly Renderer[] _pieces;
     readonly Transform[] _holes;
     readonly Transform _finishedMark;
+    readonly Transform _shadow;
+    readonly float _size;
     readonly Text _label;
     readonly int _routeLength;
     readonly Color _partColor;
@@ -33,6 +37,7 @@ namespace BottleneckShift.View {
     int _steps;
     int _labelCount = -1;
     int _labelSteps = -1;
+    float _spin;
     Punch _punch;
 
     public Vector3 Position => _root.position;
@@ -40,7 +45,10 @@ namespace BottleneckShift.View {
     public ToteVisual(Transform parent, UiKit ui, float size, int partType, int routeLength, int toteLimit) {
       _routeLength = routeLength;
       _partColor = Look.PartType(partType);
+      _size = size;
       _root = Shapes.Group(parent, "Tote");
+      _shadow = Shapes.Primitive(PrimitiveType.Cylinder, parent, "Tote shadow", Vector3.zero, new Vector3(size, 0.005f, size), Look.TargetBacking).transform;
+      _shadow.gameObject.SetActive(false);
       _body = Shapes.Group(_root, "Body");
       Shapes.Box(_body, "Shell", new Vector3(0f, Look.ToteHeight / 2f, 0f), new Vector3(size, Look.ToteHeight, size), _partColor);
       Shapes.Box(_body, "Inside", new Vector3(0f, Look.ToteHeight + 0.002f, 0f), new Vector3(size * 0.84f, 0.01f, size * 0.84f), Look.Darker(_partColor, 0.4f));
@@ -67,8 +75,8 @@ namespace BottleneckShift.View {
       _label = ui.Text(ui.ToteLabels, "Tote label", Look.BodyTextSize, TextAnchor.LowerCenter, Look.Text, bold: true);
     }
 
-    public ToteChange Update(Tote tote, Vector3 position, float yaw, int partsDoneInRun, bool showLabel, Camera camera, UiKit ui,
-      bool running, float deltaTime) {
+    public ToteChange Update(Tote tote, Vector3 position, float yaw, int partsDoneInRun, bool showLabel, float groundHeight, Camera camera,
+      UiKit ui, bool running, float deltaTime) {
       var change = Detect(tote, running);
       if (change.PartsAdded > 0 || change.PickedUp || change.SetDown || change.Loaded) {
         _punch.Kick(change.PartsAdded > 0 ? 2.2f : 3f);
@@ -78,7 +86,10 @@ namespace BottleneckShift.View {
       }
 
       _root.position = position;
-      _body.rotation = Quaternion.Euler(0f, yaw, 0f);
+      var flying = tote.Place == TotePlace.Flying;
+      _spin = flying ? _spin + SpinDegreesPerSecond * deltaTime : 0f;
+      _body.rotation = Quaternion.Euler(0f, yaw + _spin, 0f);
+      ShowShadow(flying, position, groundHeight);
       var punch = _punch.Update(deltaTime);
       _body.localScale = new Vector3(1f + punch * 0.5f, 1f - punch * 0.6f, 1f + punch * 0.5f);
       ShowPieces(tote.PartCount, tote.RouteStepsDone, partsDoneInRun);
@@ -92,6 +103,19 @@ namespace BottleneckShift.View {
       }
       return change;
     }
+
+    void ShowShadow(bool flying, Vector3 position, float groundHeight) {
+      if (_shadow.gameObject.activeSelf != flying) {
+        _shadow.gameObject.SetActive(flying);
+      }
+      if (flying) {
+        var scale = _size * Mathf.Max(0.4f, 1.2f - (position.y - groundHeight) * ShadowShrinkPerMetre);
+        _shadow.position = new Vector3(position.x, groundHeight + 0.012f, position.z);
+        _shadow.localScale = new Vector3(scale, 0.005f, scale);
+      }
+    }
+
+    public void Kick(float strength) => _punch.Kick(strength);
 
     public bool LabelStale(int partCount, int steps) => partCount != _labelCount || steps != _labelSteps;
 
@@ -110,9 +134,9 @@ namespace BottleneckShift.View {
         }
       } else {
         change.PartsAdded = Mathf.Max(0, tote.PartCount - _partCount);
-        change.PickedUp = tote.Place == TotePlace.Carried && _place != TotePlace.Carried;
+        change.PickedUp = tote.Place == TotePlace.Carried && _place != TotePlace.Carried && _place != TotePlace.Flying;
         change.SetDown = tote.Place == TotePlace.Floor && _place != TotePlace.Floor;
-        change.Loaded = tote.Place == TotePlace.OnMachine && _place != TotePlace.OnMachine;
+        change.Loaded = tote.Place == TotePlace.OnMachine && _place != TotePlace.OnMachine && _place != TotePlace.Flying;
         change.StepDone = tote.RouteStepsDone > _steps;
       }
       _partCount = tote.PartCount;
@@ -183,6 +207,7 @@ namespace BottleneckShift.View {
 
     public void Destroy() {
       Object.Destroy(_root.gameObject);
+      Object.Destroy(_shadow.gameObject);
       Object.Destroy(_label.gameObject);
     }
   }

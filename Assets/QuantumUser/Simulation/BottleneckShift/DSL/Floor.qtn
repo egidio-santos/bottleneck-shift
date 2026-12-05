@@ -7,7 +7,8 @@ enum StationKind {
 enum TotePlace {
   Floor,
   Carried,
-  OnMachine
+  OnMachine,
+  Flying
 }
 
 enum MachineActivity {
@@ -62,6 +63,12 @@ component Tote {
   Int32 RouteStepsDone;
   TotePlace Place;
   entity_ref Holder;
+  FPVector2 FlightFrom;
+  FPVector2 FlightTo;
+  Int32 FlightTicks;
+  Int32 FlightElapsedTicks;
+  entity_ref FlightTarget;
+  entity_ref Thrower;
 }
 
 component Worker {
@@ -73,4 +80,5 @@ component Worker {
   Int32 DashCooldownTicksLeft;
   Boolean IsSettingUp;
   Boolean IsWorkingParts;
+  Int32 AimTicks;
 }

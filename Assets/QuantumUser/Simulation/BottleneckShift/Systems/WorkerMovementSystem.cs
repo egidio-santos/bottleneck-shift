@@ -28,6 +28,10 @@ namespace Quantum {
       if (worker->DashCooldownTicksLeft > 0) {
         worker->DashCooldownTicksLeft--;
       }
+      if (worker->IsAiming) {
+        TurnInPlace(worker, body, move, hasDirection);
+        return;
+      }
       if (input->Dash.WasPressed && worker->DashTicksLeft == 0 && worker->DashCooldownTicksLeft == 0) {
         if (hasDirection) {
           worker->Facing = move.Normalized;
@@ -53,6 +57,14 @@ namespace Quantum {
         body->IsKinematic = false;
         body->Velocity = velocity;
       }
+    }
+
+    static void TurnInPlace(Worker* worker, PhysicsBody2D* body, FPVector2 move, bool hasDirection) {
+      if (hasDirection) {
+        worker->Facing = move.Normalized;
+      }
+      worker->DashTicksLeft = 0;
+      Stand(body);
     }
 
     static void Stand(PhysicsBody2D* body) {

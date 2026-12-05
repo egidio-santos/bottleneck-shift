@@ -41,6 +41,7 @@ struct ShiftMoney {
   Int64 CarryingCostCents;
   Int64 OperatingExpenseCents;
   Int64 WriteOffCents;
+  Int64 BreakageCents;
   Int64 NetProfitCents;
 }
 
@@ -51,6 +52,9 @@ struct ShiftTally {
   Int32 PartsInInventory;
   Int32 PartsInTotes;
   Int32 PartsAtDock;
+  Int32 PartsBroken;
+  Int32 TotesThrown;
+  Int32 TotesBroken;
   Int32 OrdersCompleted;
   Int32 OrdersCompletedLate;
   Int32 OrdersCancelled;
@@ -89,4 +93,33 @@ event ActionRefused {
   entity_ref Worker;
   entity_ref Target;
   RefusalReason Reason;
+}
+
+event ToteThrown {
+  entity_ref Tote;
+  entity_ref Worker;
+  entity_ref Target;
+  FPVector2 Landing;
+  Boolean Safe;
+}
+
+event ToteCaught {
+  entity_ref Tote;
+  entity_ref Worker;
+  entity_ref Thrower;
+}
+
+event ToteLanded {
+  entity_ref Tote;
+  entity_ref Station;
+  FPVector2 Position;
+  Boolean Shipped;
+}
+
+event ToteBroken {
+  entity_ref Struck;
+  FPVector2 Position;
+  Int32 PartType;
+  Int32 PartCount;
+  Int64 LostCents;
 }

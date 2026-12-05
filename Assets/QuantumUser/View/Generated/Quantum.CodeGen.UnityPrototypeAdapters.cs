@@ -103,6 +103,12 @@ namespace Quantum.Prototypes.Unity {
     public Int32 RouteStepsDone;
     public Quantum.QEnum32<TotePlace> Place;
     public Quantum.QuantumEntityPrototype Holder;
+    public FPVector2 FlightFrom;
+    public FPVector2 FlightTo;
+    public Int32 FlightTicks;
+    public Int32 FlightElapsedTicks;
+    public Quantum.QuantumEntityPrototype FlightTarget;
+    public Quantum.QuantumEntityPrototype Thrower;
     partial void ConvertUser(Quantum.QuantumEntityPrototypeConverter converter, ref Quantum.Prototypes.TotePrototype prototype);
     public override Quantum.Prototypes.TotePrototype Convert(Quantum.QuantumEntityPrototypeConverter converter) {
       var result = new Quantum.Prototypes.TotePrototype();
@@ -111,6 +117,12 @@ namespace Quantum.Prototypes.Unity {
       converter.Convert(this.RouteStepsDone, out result.RouteStepsDone);
       converter.Convert(this.Place, out result.Place);
       converter.Convert(this.Holder, out result.Holder);
+      converter.Convert(this.FlightFrom, out result.FlightFrom);
+      converter.Convert(this.FlightTo, out result.FlightTo);
+      converter.Convert(this.FlightTicks, out result.FlightTicks);
+      converter.Convert(this.FlightElapsedTicks, out result.FlightElapsedTicks);
+      converter.Convert(this.FlightTarget, out result.FlightTarget);
+      converter.Convert(this.Thrower, out result.Thrower);
       ConvertUser(converter, ref result);
       return result;
     }
@@ -125,6 +137,7 @@ namespace Quantum.Prototypes.Unity {
     public Int32 DashCooldownTicksLeft;
     public QBoolean IsSettingUp;
     public QBoolean IsWorkingParts;
+    public Int32 AimTicks;
     partial void ConvertUser(Quantum.QuantumEntityPrototypeConverter converter, ref Quantum.Prototypes.WorkerPrototype prototype);
     public override Quantum.Prototypes.WorkerPrototype Convert(Quantum.QuantumEntityPrototypeConverter converter) {
       var result = new Quantum.Prototypes.WorkerPrototype();
@@ -136,6 +149,7 @@ namespace Quantum.Prototypes.Unity {
       converter.Convert(this.DashCooldownTicksLeft, out result.DashCooldownTicksLeft);
       converter.Convert(this.IsSettingUp, out result.IsSettingUp);
       converter.Convert(this.IsWorkingParts, out result.IsWorkingParts);
+      converter.Convert(this.AimTicks, out result.AimTicks);
       ConvertUser(converter, ref result);
       return result;
     }

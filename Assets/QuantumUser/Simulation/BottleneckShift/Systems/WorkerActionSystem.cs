@@ -6,6 +6,7 @@ namespace Quantum {
         foreach (var pair in f.Unsafe.GetComponentBlockIterator<Worker>()) {
           pair.Component->IsSettingUp = false;
           pair.Component->IsWorkingParts = false;
+          pair.Component->AimTicks = 0;
         }
         return;
       }
@@ -28,6 +29,10 @@ namespace Quantum {
           continue;
         }
         var input = f.GetPlayerInput(worker->Player);
+        if (worker->IsAiming && !input->Use.IsDown) {
+          LetGoOfThrow(f, entity);
+          continue;
+        }
         if (input->Carry.WasPressed) {
           Carry(f, entity);
         }
@@ -63,6 +68,9 @@ namespace Quantum {
         case CarryAction.SwapTotes:
           SwapOnMachine(f, workerEntity, worker->Target);
           break;
+        case CarryAction.CancelThrow:
+          worker->AimTicks = 0;
+          break;
       }
     }
 
@@ -94,22 +102,25 @@ namespace Quantum {
 
     static void SetOnMachine(Frame f, EntityRef workerEntity, EntityRef machineEntity) {
       var worker = f.Unsafe.GetPointer<Worker>(workerEntity);
-      var machine = f.Unsafe.GetPointer<Machine>(machineEntity);
-      machine->Tote = worker->Tote;
-      machine->Blocked = false;
-      ToteRules.Place(f, worker->Tote, TotePlace.OnMachine, machineEntity);
+      var tote = worker->Tote;
       worker->Tote = EntityRef.None;
+      ToteRules.LoadOnMachine(f, tote, machineEntity);
     }
 
     static void Ship(Frame f, EntityRef workerEntity) {
       var worker = f.Unsafe.GetPointer<Worker>(workerEntity);
-      var toteEntity = worker->Tote;
-      var tote = f.Unsafe.GetPointer<Tote>(toteEntity);
-      var partType = tote->PartType;
-      var partCount = tote->PartCount;
+      var tote = worker->Tote;
       worker->Tote = EntityRef.None;
-      f.Destroy(toteEntity);
-      OrderBook.Ship(f, partType, partCount);
+      ToteRules.Ship(f, tote);
+    }
+
+    static void LetGoOfThrow(Frame f, EntityRef workerEntity) {
+      var worker = f.Unsafe.GetPointer<Worker>(workerEntity);
+      if (worker->AimTicks >= ToteThrows.AimTicksNeeded(f) && worker->Tote != EntityRef.None) {
+        ToteThrows.Launch(f, workerEntity);
+        return;
+      }
+      worker->AimTicks = 0;
     }
 
     static void SetDownInFront(Frame f, EntityRef workerEntity) {
@@ -140,6 +151,9 @@ namespace Quantum {
         case UseAction.WorkParts:
           f.Unsafe.GetPointer<Worker>(workerEntity)->IsWorkingParts = true;
           MachineRuns.WorkByHand(f, f.Unsafe.GetPointer<Machine>(target));
+          break;
+        case UseAction.Throw:
+          f.Unsafe.GetPointer<Worker>(workerEntity)->AimTicks += 1;
           break;
       }
     }

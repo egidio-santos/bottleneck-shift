@@ -48,6 +48,11 @@ MonoBehaviour:
     StartDisabled: 0
     Children: []
   - SystemType:
+      AssemblyQualifiedName: Quantum.ToteFlightSystem, Quantum.Simulation, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+    SystemName:
+    StartDisabled: 0
+    Children: []
+  - SystemType:
       AssemblyQualifiedName: Quantum.ToteFollowSystem, Quantum.Simulation, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
     SystemName: 
     StartDisabled: 0
