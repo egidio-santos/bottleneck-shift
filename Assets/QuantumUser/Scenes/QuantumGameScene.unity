@@ -594,6 +594,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: BottleneckShift.View::BottleneckShift.View.ShiftView
   _screenText: {fileID: 4900000, guid: 133e2c8d2c20e8a448c16fce37a8707d, type: 3}
   _camera: {fileID: 649277043}
+  _surface: {fileID: 2100000, guid: 830d9e43807abcb419580ba5a622683f, type: 2}
+  _masterVolume: 0.8
+  _muted: 0
+  _muteKey: 27
 --- !u!4 &723608106
 Transform:
   m_ObjectHideFlags: 0

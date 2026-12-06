@@ -6,6 +6,7 @@ namespace BottleneckShift.View {
   public sealed class ShiftView : MonoBehaviour {
     [SerializeField] TextAsset _screenText;
     [SerializeField] Camera _camera;
+    [SerializeField] Material _surface;
     [SerializeField, Range(0f, 1f)] float _masterVolume = 0.8f;
     [SerializeField] bool _muted;
     [SerializeField] Key _muteKey = Key.M;
@@ -35,6 +36,7 @@ namespace BottleneckShift.View {
     }
 
     void Awake() {
+      Shapes.UseSurface(_surface);
       _text = new ScreenText(_screenText);
       _seats = new LocalPlayerSeats();
       _ui = new UiKit(transform);

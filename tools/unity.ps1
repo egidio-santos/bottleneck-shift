@@ -40,6 +40,10 @@ pwsh tools/unity.ps1 <command> [args]     exit: 0 ok, 1 failed, 2 usage, 3 timeo
                                            'await Wait.Until(() => cond, 10000);' waits across frames
   dialog [-Press <button>]                 list modal dialogs blocking the editor; -Press clicks a button by its label.
                                            Every command exits 4 and lists the dialog when one blocks it
+  build [-Development] [-Timeout 1800]     refresh, then build the Windows 64-bit player into build/<productName>.exe from the
+                                           enabled scenes in ProjectSettings/EditorBuildSettings.asset; waits for the build and
+                                           prints the result, output path, size, time and build errors; exit 1 on failure.
+                                           Refused in Play mode; the editor is busy for the whole build
   cmd <group> <name> [--arg value ...]     run any pipeline command, prints the JSON reply (escape hatch)
   help                                     this text
 '@
@@ -100,7 +104,7 @@ function Get-NativeDialogs([int]$UnityPid) {
     }
 }
 
-function Send-Request([string]$Method, [string]$Path, $Body, [double]$TimeoutSec) {
+function Send-Request([string]$Method, [string]$Path, $Body, [double]$TimeoutSec, [switch]$IgnoreDialogs) {
     $descriptor = Read-Descriptor
     if (-not $descriptor) { return [pscustomobject]@{ Reachable = $false; Delivered = $false; Reason = 'descriptor missing' } }
     $request = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::new($Method), "http://127.0.0.1:$($descriptor.port)$Path")
@@ -114,7 +118,7 @@ function Send-Request([string]$Method, [string]$Path, $Body, [double]$TimeoutSec
     try {
         $task = (Get-HttpClient).SendAsync($request, $cancellation.Token)
         while (-not $task.Wait(500)) {
-            if ($clock.Elapsed.TotalSeconds -ge $nextDialogScan) {
+            if (-not $IgnoreDialogs -and $clock.Elapsed.TotalSeconds -ge $nextDialogScan) {
                 $nextDialogScan = $clock.Elapsed.TotalSeconds + 3
                 $dialogs = @(Get-NativeDialogs $descriptor.pid)
                 if ($dialogs.Count -gt 0) { Exit-Dialog $dialogs }
@@ -144,12 +148,12 @@ function Exit-Dialog($Dialogs) {
     Exit-With "error: a modal dialog blocks the editor. Run 'dialog -Press <button>' or ask a human to close it." $ExitDialog
 }
 
-function Invoke-Api([string]$Method, [string]$Path, $Body, [datetime]$Deadline, [switch]$NoRetryAfterDelivery) {
+function Invoke-Api([string]$Method, [string]$Path, $Body, [datetime]$Deadline, [switch]$NoRetryAfterDelivery, [switch]$IgnoreDialogs) {
     $unreachableSince = $null
     while ($true) {
         $remaining = ($Deadline - [datetime]::UtcNow).TotalSeconds
         $requestTimeout = if ($Method -eq 'GET') { 15 } else { [Math]::Max(5, $remaining + 5) }
-        $response = Send-Request $Method $Path $Body $requestTimeout
+        $response = Send-Request $Method $Path $Body $requestTimeout -IgnoreDialogs:$IgnoreDialogs
         if ($response.Reachable) {
             $data = $response.Data
             if ($response.Code -eq 503 -and $data.busyReason -eq 'blocked_by_dialog') { Exit-Dialog $data.dialogs }
@@ -172,10 +176,10 @@ function Invoke-Api([string]$Method, [string]$Path, $Body, [datetime]$Deadline, 
 
 function New-Deadline([double]$Seconds) { [datetime]::UtcNow.AddSeconds($Seconds) }
 
-function Invoke-UnityCommand([string]$Name, [hashtable]$Parameters = @{}, [datetime]$Deadline = (New-Deadline 60)) {
+function Invoke-UnityCommand([string]$Name, [hashtable]$Parameters = @{}, [datetime]$Deadline = (New-Deadline 60), [switch]$IgnoreDialogs) {
     $timeoutMs = [int][Math]::Max(1000, ($Deadline - [datetime]::UtcNow).TotalMilliseconds)
     $body = @{ command = $Name; parameters = $Parameters; timeout = $timeoutMs }
-    (Invoke-Api 'POST' '/api/exec' $body $Deadline -NoRetryAfterDelivery).Data
+    (Invoke-Api 'POST' '/api/exec' $body $Deadline -NoRetryAfterDelivery -IgnoreDialogs:$IgnoreDialogs).Data
 }
 
 function Get-EditorStatus([datetime]$Deadline = (New-Deadline 30)) {
@@ -555,6 +559,34 @@ function Invoke-EvalCommand($Options) {
     }
 }
 
+function Invoke-BuildCommand($Options) {
+    $timeout = [double](Get-Option $Options 'Timeout' 1800)
+    $deadline = New-Deadline $timeout
+    $status = Wait-EditorIdle (New-Deadline 120)
+    if ($status.playMode -ne 'stopped') { Exit-With "error: the editor is in Play mode; run 'stop' first" $ExitUsage }
+    if (-not (Invoke-Refresh 300)) { exit $ExitFailed }
+    $folder = (Resolve-ProjectPath 'build') -replace '\\', '/'
+    $buildOptions = if ($Options.Development) { 'UnityEditor.BuildOptions.Development' } else { 'UnityEditor.BuildOptions.None' }
+    $code = @"
+var scenes = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(UnityEditor.EditorBuildSettings.scenes, s => s.enabled), s => s.path));
+var exe = "$folder/" + UnityEditor.PlayerSettings.productName + ".exe";
+var report = UnityEditor.BuildPipeline.BuildPlayer(new UnityEditor.BuildPlayerOptions { scenes = scenes, locationPathName = exe, target = UnityEditor.BuildTarget.StandaloneWindows64, options = $buildOptions });
+var errors = new System.Collections.Generic.List<string>();
+foreach (var step in report.steps) foreach (var message in step.messages) if ((message.type == UnityEngine.LogType.Error || message.type == UnityEngine.LogType.Exception) && !errors.Contains(message.content)) errors.Add(message.content);
+return new System.Collections.Generic.Dictionary<string, object> { ["result"] = report.summary.result.ToString(), ["path"] = report.summary.outputPath, ["scenes"] = string.Join(", ", scenes), ["seconds"] = report.summary.totalTime.TotalSeconds, ["megabytes"] = report.summary.totalSize / 1048576.0, ["warnings"] = report.summary.totalWarnings, ["errors"] = errors };
+"@
+    $clock = [System.Diagnostics.Stopwatch]::StartNew()
+    $reply = Invoke-UnityCommand 'script eval' @{ code = $code; timeout = $timeout } $deadline -IgnoreDialogs
+    if (-not $reply.success) { Exit-With "FAILED: build did not run: $(Get-ErrorText $reply)" $ExitFailed }
+    $result = $reply.result
+    Wait-EditorIdle (New-Deadline 120) | Out-Null
+    $verdict = if ($result.result -eq 'Succeeded') { 'ok' } else { 'FAILED' }
+    Write-Line ("{0}: build {1}, {2} ({3:0} MB, {4:0}s build, {5:0}s total, {6} warning(s), {7} error(s))" -f $verdict, $result.result, $result.path, $result.megabytes, $result.seconds, $clock.Elapsed.TotalSeconds, $result.warnings, @($result.errors).Count)
+    Write-Line "scenes: $($result.scenes)"
+    @($result.errors) | Where-Object { $_ } | ForEach-Object { Write-Line "error: $_" }
+    if ($verdict -ne 'ok') { exit $ExitFailed }
+}
+
 function Invoke-NativeButton($Button) {
     $invokePattern = $null
     if ($Button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$invokePattern)) {
@@ -629,6 +661,7 @@ switch ($command) {
     'screenshot' { Invoke-ScreenshotCommand (Read-Options $rest @{ Width = 'value'; Height = 'value'; Camera = 'value' }) }
     'eval' { Invoke-EvalCommand (Read-Options $rest @{ File = 'value'; Timeout = 'value'; Json = 'switch' }) }
     'dialog' { Invoke-DialogCommand (Read-Options $rest @{ Press = 'value' }) }
+    'build' { Invoke-BuildCommand (Read-Options $rest @{ Development = 'switch'; Timeout = 'value' }) }
     'cmd' { Invoke-RawCommand $rest }
     { $_ -in 'help', '-h', '--help', '-?' } { Write-Line $HelpText }
     default { Exit-With "error: unknown command '$command'. Run: pwsh tools/unity.ps1 help" $ExitUsage }
