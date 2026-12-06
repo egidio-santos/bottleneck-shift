@@ -18,9 +18,11 @@ namespace BottleneckShift.View {
     Sounds _sounds;
     FloorView _floor;
     Hud _hud;
+    ViewModeSwitch _viewMode;
 
     public Sounds Sounds => _sounds;
     public FloorView Floor => _floor;
+    public ViewMode ViewMode => _viewMode.Mode;
 
     public float MasterVolume {
       get => _masterVolume;
@@ -41,6 +43,7 @@ namespace BottleneckShift.View {
       _sounds = new Sounds(transform, _soundBank);
       _floor = new FloorView(transform, _ui, _text, _sounds);
       _hud = new Hud(_ui, _text, _sounds);
+      _viewMode = new ViewModeSwitch();
 
       QuantumCallback.Subscribe(this, (CallbackPollInput c) => _seats.PollInput(c));
       QuantumCallback.Subscribe(this, (CallbackLocalPlayerAddFailed c) => _seats.OnAddFailed(c.PlayerSlot, c.Message));
@@ -65,6 +68,9 @@ namespace BottleneckShift.View {
         _muted = !_muted;
         _hud?.ShowNotice(_text[_muted ? "hud.soundOff" : "hud.soundOn"]);
       }
+      if (_viewMode.Update()) {
+        _hud.ShowNotice(_text[_viewMode.Clean ? "view.Clean" : "view.Debug"]);
+      }
       _sounds.MasterVolume = _masterVolume;
       _sounds.Muted = _muted;
 
@@ -85,8 +91,8 @@ namespace BottleneckShift.View {
       var floor = ShiftAssets.Floor(f);
       _sharedCamera.Frame(Look.Flat(floor.Size), Look.EdgeThickness, Look.RackHeight);
       _ui.ShowWorldLabels(ShiftGlobals.Read(f).Phase != ShiftPhase.Lobby);
-      _floor.Sync(game, _camera, _seats);
-      _hud.Update(f, game, _seats, _seats.AnyCarryOrUsePressed());
+      _floor.Sync(game, _camera, _seats, _viewMode.Clean);
+      _hud.Update(f, game, _seats, _seats.AnyCarryOrUsePressed(), _viewMode.Mode);
     }
 
     void OnOrderPaid(EventOrderPaid e) {

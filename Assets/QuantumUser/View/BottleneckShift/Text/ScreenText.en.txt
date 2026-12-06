@@ -78,6 +78,8 @@ order.late = Late by {0}
 order.price = {0} each
 order.priceFalling = {0} each ▼
 
+order.priceNowFalling = {0} ▼
+
 order.quantity = × {0}
 order.arrives = In {0}
 order.arrivesAtStart = At start
@@ -125,6 +127,9 @@ key.RightShift = Right Shift
 key.Tab = Tab
 key.Enter = Enter
 lobby.begin = Press Start to begin
+view.Debug = Debug view
+view.Clean = Clean view
+view.switch = F1 or View button: switch view
 lobby.waiting = Join to begin
 
 report.title = Shift over

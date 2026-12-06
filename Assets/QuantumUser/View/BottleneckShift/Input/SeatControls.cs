@@ -55,7 +55,7 @@ namespace BottleneckShift.View {
     public static bool AnyButtonPressedThisFrame(SeatKind kind, InputDevice device) {
       if (device is Gamepad pad) {
         return pad.buttonSouth.wasPressedThisFrame || pad.buttonEast.wasPressedThisFrame || pad.buttonWest.wasPressedThisFrame ||
-               pad.buttonNorth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame || pad.selectButton.wasPressedThisFrame ||
+               pad.buttonNorth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame ||
                pad.leftShoulder.wasPressedThisFrame || pad.rightShoulder.wasPressedThisFrame;
       }
       if (device is Keyboard keyboard) {

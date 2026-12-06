@@ -14,6 +14,7 @@ namespace BottleneckShift.View {
     public readonly RectTransform Hud;
     public readonly Font Font;
     public readonly UiSprites Sprites;
+    public readonly Icons Icons;
 
     readonly RectTransform _canvas;
     readonly GameObject _worldLabels;
@@ -21,6 +22,7 @@ namespace BottleneckShift.View {
     public UiKit(Transform parent) {
       Font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
       Sprites = new UiSprites();
+      Icons = new Icons();
       var canvasObject = new GameObject("Screen", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
       canvasObject.transform.SetParent(parent, false);
       var canvas = canvasObject.GetComponent<Canvas>();
@@ -109,6 +111,7 @@ namespace BottleneckShift.View {
     public void Destroy() {
       Object.Destroy(_canvas.gameObject);
       Sprites.Destroy();
+      Icons.Destroy();
     }
 
     public float ReferenceScreenHeight => _canvas.rect.height;

@@ -9,7 +9,6 @@ namespace BottleneckShift.View {
     public const float CashWidth = 360f;
     const float PanelHeight = 150f;
     const int ClockTextSize = 80;
-    const float CountUpPerSecond = 4f;
 
     readonly ScreenText _text;
     readonly Image _clockPanel;
@@ -24,9 +23,7 @@ namespace BottleneckShift.View {
     bool _reachedShown;
     bool _targetShown;
     long _targetCentsShown;
-    long _heldCents;
-    float _countingCents;
-    float _cashFlash;
+    int _landingsSeen;
 
     public TopBar(UiKit ui, ScreenText text) {
       _text = text;
@@ -58,57 +55,44 @@ namespace BottleneckShift.View {
 
     public Vector3 CashScreenPoint => _cash.rectTransform.position;
 
-    public void HoldPayment(long cents) => _heldCents += cents;
-
-    public void LandPayment(long cents) {
-      _heldCents -= cents;
-      _countingCents += cents;
-      _cashPunch.Kick(4f);
-      _cashFlash = 1f;
+    public void Show(bool visible) {
+      UiKit.Show(_clockPanel, visible);
+      UiKit.Show(_cashPanel, visible);
     }
 
-    public void Reset() {
-      _heldCents = 0;
-      _countingCents = 0f;
-    }
-
-    public void Update(Frame f, float time, float deltaTime) {
-      var g = ShiftGlobals.Read(f);
-      var remainingTicks = g.ShiftLengthTicks - g.ClockTicks;
-      var seconds = Mathf.Max(0, (remainingTicks + f.UpdateRate - 1) / f.UpdateRate);
-      var running = g.Phase == ShiftPhase.Running;
-      if (seconds != _secondsShown) {
-        if (running && seconds <= 10 && _secondsShown > seconds) {
+    public void Update(ClockReading clock, CashCount cash, float time, float deltaTime) {
+      if (clock.Seconds != _secondsShown) {
+        if (clock.Final && _secondsShown > clock.Seconds) {
           _clockPunch.Kick(5f);
         }
-        _secondsShown = seconds;
-        _clock.text = _text.Clock(remainingTicks, f.UpdateRate);
+        _secondsShown = clock.Seconds;
+        _clock.text = _text.Clock(clock.RemainingTicks, clock.TicksPerSecond);
       }
-      var urgent = running && seconds <= 30;
-      var final = running && seconds <= 10;
-      _clock.color = final ? Look.Bad : urgent ? Look.Warn : Look.Text;
-      var pulse = urgent ? StationVisual.Wave(time, final ? 2f : 1f) : 0f;
-      _clockPanel.color = Color.Lerp(Look.Panel, final ? Look.UrgentPanelFinal : Look.UrgentPanel, pulse);
+      _clock.color = clock.Final ? Look.Bad : clock.Urgent ? Look.Warn : Look.Text;
+      var pulse = clock.Urgent ? StationVisual.Wave(time, clock.Final ? 2f : 1f) : 0f;
+      _clockPanel.color = Color.Lerp(Look.Panel, clock.Final ? Look.UrgentPanelFinal : Look.UrgentPanel, pulse);
       _clock.rectTransform.localScale = Vector3.one * (1f + _clockPunch.Update(deltaTime) * 0.3f);
 
-      _countingCents = Mathf.MoveTowards(_countingCents, 0f, Mathf.Max(100f, _countingCents * CountUpPerSecond) * deltaTime);
-      var shown = g.Money.NetProfitCents - _heldCents - (long)_countingCents;
+      if (cash.Landings != _landingsSeen) {
+        _landingsSeen = cash.Landings;
+        _cashPunch.Kick(4f);
+      }
+      var shown = cash.ShownCents;
       var euros = (shown + (shown >= 0 ? 50 : -50)) / 100;
       if (euros != _eurosShown) {
         _eurosShown = euros;
         _cash.text = _text.Euros(shown);
       }
-      _cashFlash = Mathf.MoveTowards(_cashFlash, 0f, deltaTime * 1.5f);
       var baseColor = shown <= -50 ? Look.Bad : Look.Text;
-      _cash.color = Color.Lerp(baseColor, Look.Good, _cashFlash);
+      _cash.color = Color.Lerp(baseColor, Look.Good, cash.Flash);
       _cash.rectTransform.localScale = Vector3.one * (1f + _cashPunch.Update(deltaTime) * 0.25f);
 
-      var reached = g.ProfitTargetReached && g.Phase != ShiftPhase.Lobby;
-      if (!_targetShown || reached != _reachedShown || g.ProfitTargetCents != _targetCentsShown) {
+      var reached = cash.TargetReached;
+      if (!_targetShown || reached != _reachedShown || cash.TargetCents != _targetCentsShown) {
         _targetShown = true;
         _reachedShown = reached;
-        _targetCentsShown = g.ProfitTargetCents;
-        _target.text = _text.Format(reached ? "hud.targetReached" : "hud.target", _text.Euros(g.ProfitTargetCents));
+        _targetCentsShown = cash.TargetCents;
+        _target.text = _text.Format(reached ? "hud.targetReached" : "hud.target", _text.Euros(cash.TargetCents));
         _target.color = reached ? Look.Good : Look.Text;
       }
     }

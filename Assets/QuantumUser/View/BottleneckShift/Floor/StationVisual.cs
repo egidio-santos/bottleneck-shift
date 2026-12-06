@@ -3,26 +3,17 @@ namespace BottleneckShift.View {
   using UnityEngine;
   using UnityEngine.UI;
 
-  public enum MachineMood {
-    Empty,
-    Ready,
-    WrongParts,
-    NeedsSetup,
-    SettingUp,
-    Running,
-    Paused,
-    Blocked
-  }
-
   public sealed class StationVisual {
     const float FrontMarkDepth = 0.14f;
-    const float SlowBlinkPerSecond = 1.1f;
     const float BlockedPulsePerSecond = 0.6f;
     const float SetupTickSeconds = 0.25f;
     const float BlockedReminderSeconds = 12f;
     const float HumVolume = 0.55f;
     const float HumFadePerSecond = 2.5f;
     const float FinishFlashSeconds = 0.45f;
+    const float SignSize = 76f;
+    const float SignLiftPixels = 10f;
+    const float BadgeLiftMetres = 0.55f;
 
     readonly Transform _root;
     readonly Transform _bodyGroup;
@@ -30,13 +21,16 @@ namespace BottleneckShift.View {
     readonly Renderer _tooling;
     readonly Renderer _frontMark;
     readonly Text _label;
+    readonly PartTile _sign;
     readonly MachinePanel _panel;
+    readonly MachineBadge _badge;
     readonly MachineMotion _motion;
     readonly StackLight _light;
     readonly Sounds _sounds;
     readonly AudioSource _hum;
-    readonly ScreenText _text;
     readonly Vector3 _labelAnchor;
+    readonly Vector3 _badgeAnchor;
+    readonly float _backSide;
     readonly float _humPitch;
 
     public readonly StationKind Kind;
@@ -55,15 +49,9 @@ namespace BottleneckShift.View {
     float _flashUntil;
     float _humLevel;
     Punch _punch;
-    string _stateText;
-    string _stateKey;
-    int _stateA = -1, _stateB = -1;
-    int _setForShown = -1;
-    string _setForText;
-    int _processTicks;
-    int _setupTicks;
 
     public MachinePanel Panel => _panel;
+    public MachineBadge Badge => _badge;
     public MachineMood Mood => _mood;
 
     public StationVisual(Transform parent, UiKit ui, ScreenText text, Frame f, EntityRef entity, Station station, Vector2 center, StationSpec spec,
@@ -72,7 +60,6 @@ namespace BottleneckShift.View {
       HalfSize = Look.Flat(station.HalfSize);
       Front = Look.Flat(station.Front);
       Kind = station.Kind;
-      _text = text;
       _sounds = sounds;
       _root = Shapes.Group(parent, "Station " + spec.Name);
       _root.position = new Vector3(center.x, 0f, center.y);
@@ -88,46 +75,43 @@ namespace BottleneckShift.View {
       _body = Shapes.Box(_bodyGroup, "Body", new Vector3(0f, Height / 2f, 0f), new Vector3(size.x, Height, size.y), bodyColor);
       _frontMark = AddFrontMark(Front, size);
 
-      var backSide = Mathf.Abs(Front.x) > Mathf.Abs(Front.y) ? -Mathf.Sign(Front.x) : 0f;
-      _labelAnchor = _root.position + new Vector3(backSide * HalfSize.x, Height, HalfSize.y);
+      _backSide = Mathf.Abs(Front.x) > Mathf.Abs(Front.y) ? -Mathf.Sign(Front.x) : 0f;
+      _labelAnchor = _root.position + new Vector3(_backSide * HalfSize.x, Height, HalfSize.y);
+      _badgeAnchor = _root.position + new Vector3(0f, Height + BadgeLiftMetres, HalfSize.y);
       switch (station.Kind) {
         case StationKind.Rack:
           AddRawParts(spec.PartType, size);
-          _label = BackSideLabel(ui, text.Station(spec.Name), Look.BodyTextSize, backSide);
+          _label = BackSideLabel(ui, text.Station(spec.Name), Look.BodyTextSize, _backSide);
+          _sign = Sign(ui, spec.Name);
+          _sign.Show(spec.PartType, 0f);
           break;
         case StationKind.Dock:
           Shapes.Box(_bodyGroup, "Bay", new Vector3(0f, Height + 0.01f, 0f), new Vector3(size.x * 0.8f, 0.02f, size.y * 0.9f), Look.Darker(Look.Dock, 0.6f));
-          _label = BackSideLabel(ui, text.Station(spec.Name), Look.TitleTextSize, backSide);
+          _label = BackSideLabel(ui, text.Station(spec.Name), Look.TitleTextSize, _backSide);
+          _sign = Sign(ui, spec.Name);
+          _sign.ShowGlyph(Glyph.Truck, Look.Text);
+          _sign.SetFrame(Look.Finished);
+          _sign.SetTile(Look.Dock);
           break;
         case StationKind.Machine:
           var machine = f.Get<Machine>(entity);
+          var reading = MachineReading.Read(f, entity, ShiftAssets.Shift(f));
           _tooling = Shapes.Box(_bodyGroup, "Tooling", new Vector3(0f, Height + 0.04f, size.y / 2f - 0.12f), new Vector3(size.x * 0.5f, 0.08f, 0.14f),
             Look.Darker(Look.PartType(machine.SetUpFor), 0.75f));
           _motion = new MachineMotion(_bodyGroup, spec.Name, size, Height);
           _light = new StackLight(_bodyGroup, new Vector3(size.x / 2f - 0.12f, Height, -size.y / 2f + 0.12f));
-          var process = ProcessText(machine, f.UpdateRate);
-          var setup = SetupText(machine, f.UpdateRate);
-          _processTicks = machine.ProcessTimeTicks;
-          _setupTicks = machine.SetupTimeTicks;
-          _panel = new MachinePanel(ui, text, spec.Name, process, setup, panelValues);
+          _panel = new MachinePanel(ui, text, spec.Name, reading, panelValues);
+          _badge = new MachineBadge(ui, spec.Name);
           _hum = sounds.CreateLoop("Hum " + spec.Name);
           _humPitch = Look.HumPitch(machine.MachineIndex);
           break;
       }
     }
 
-    string ProcessText(Machine machine, int ticksPerSecond) =>
-      _text.Format(machine.HandOperated ? "machine.processByHand" : "machine.process", _text.Seconds(machine.ProcessTimeTicks, ticksPerSecond));
-
-    string SetupText(Machine machine, int ticksPerSecond) => _text.Format("machine.setup", _text.Seconds(machine.SetupTimeTicks, ticksPerSecond));
-
-    void UpdateDetails(Machine machine, int ticksPerSecond) {
-      if (machine.ProcessTimeTicks == _processTicks && machine.SetupTimeTicks == _setupTicks) {
-        return;
-      }
-      _processTicks = machine.ProcessTimeTicks;
-      _setupTicks = machine.SetupTimeTicks;
-      _panel.SetDetails(ProcessText(machine, ticksPerSecond), SetupText(machine, ticksPerSecond));
+    PartTile Sign(UiKit ui, string name) {
+      var sign = new PartTile(ui, ui.StationLabels, "Sign " + name, SignSize);
+      sign.Rect.pivot = new Vector2(0.5f - _backSide / 2f, 0f);
+      return sign;
     }
 
     static Text BackSideLabel(UiKit ui, string value, int size, float backSide) {
@@ -168,13 +152,24 @@ namespace BottleneckShift.View {
 
     public void KickBody(float strength) => _punch.Kick(strength);
 
-    public void UpdateLabel(Camera camera, UiKit ui) {
+    public void UpdateLabel(Camera camera, UiKit ui, bool clean) {
       if (_label != null) {
-        ui.PinToWorld(_label.rectTransform, camera, _labelAnchor, new Vector2(0f, 6f));
+        UiKit.Show(_label, !clean);
+        if (!clean) {
+          ui.PinToWorld(_label.rectTransform, camera, _labelAnchor, new Vector2(0f, 6f));
+        }
+      }
+      if (_sign != null) {
+        UiKit.Show(_sign.Rect, clean);
+        if (clean) {
+          ui.PinToWorld(_sign.Rect, camera, _labelAnchor, new Vector2(0f, SignLiftPixels));
+        }
       }
     }
 
     public Vector2 PanelScreenAnchor(Camera camera, UiKit ui) => ui.ToCanvas(camera.WorldToScreenPoint(_labelAnchor)) + new Vector2(0f, 6f);
+
+    public Vector2 BadgeScreenAnchor(Camera camera, UiKit ui) => ui.ToCanvas(camera.WorldToScreenPoint(_badgeAnchor));
 
     public void PlacePanel(Vector2 canvasBottomCenter, UiKit ui) {
       _panel.Rect.position = new Vector3(canvasBottomCenter.x * ui.Scale, canvasBottomCenter.y * ui.Scale, 0f);
@@ -186,14 +181,13 @@ namespace BottleneckShift.View {
       _bodyGroup.localScale = new Vector3(1f + punch * 0.06f, 1f - punch * 0.08f, 1f + punch * 0.06f);
     }
 
-    public void UpdateMachine(Frame f, Machine machine, ShiftConfig shift, bool running, float time, float deltaTime) {
-      var mood = MoodOf(f, machine, shift);
-      Cue(machine, mood, running, time);
+    public void UpdateMachine(MachineReading reading, ShiftConfig shift, bool running, bool clean, float time, float deltaTime) {
+      var mood = reading.Mood;
+      Cue(reading, running, time);
 
-      var toteType = f.TryGet<Tote>(machine.Tote, out var tote) ? tote.PartType : -1;
-      var toolingColor = Look.PartType(machine.SetUpFor);
-      if (mood == MachineMood.SettingUp || (mood == MachineMood.NeedsSetup && machine.SetupTowards == toteType)) {
-        toolingColor = Color.Lerp(toolingColor, Look.PartType(toteType), machine.SetupProgress.AsFloat);
+      var toolingColor = Look.PartType(reading.SetUpFor);
+      if (mood == MachineMood.SettingUp || (mood == MachineMood.NeedsSetup && reading.SetupHeadsForTote)) {
+        toolingColor = Color.Lerp(toolingColor, Look.PartType(reading.TotePartType), reading.SetupProgress);
       }
       Shapes.Paint(_tooling, Look.Darker(toolingColor, 0.8f));
 
@@ -203,16 +197,22 @@ namespace BottleneckShift.View {
       _motion.Update(mood == MachineMood.Running, mood == MachineMood.SettingUp, deltaTime, time);
       UpdateStation(deltaTime);
       UpdateHum(mood == MachineMood.Running, deltaTime);
-      UpdateDetails(machine, f.UpdateRate);
-      UpdatePanel(machine, shift, mood, time, deltaTime);
+      if (clean) {
+        _panel.Hide();
+        _badge.Show(reading, time, deltaTime);
+      } else {
+        _badge.Hide();
+        _panel.Show(reading, shift, time, deltaTime);
+      }
     }
 
-    void Cue(Machine machine, MachineMood mood, bool running, float time) {
-      var partsDone = machine.InRun ? machine.RunPartsDone : 0;
+    void Cue(MachineReading reading, bool running, float time) {
+      var mood = reading.Mood;
+      var partsDone = mood == MachineMood.Running || mood == MachineMood.Paused ? reading.PartsDone : 0;
       if (!_known) {
         _known = true;
         _mood = mood;
-        _setUpFor = machine.SetUpFor;
+        _setUpFor = reading.SetUpFor;
         _partsDone = partsDone;
         return;
       }
@@ -220,17 +220,16 @@ namespace BottleneckShift.View {
       if (running) {
         if (mood == MachineMood.Running && _mood != MachineMood.Running) {
           _sounds.PlayAt(Sound.RunStart, x);
-          _punch.Kick(2f);
-          _panel.Kick(2f);
+          Kick(2f, 2f);
         }
         if (mood == MachineMood.Running && partsDone > _partsDone) {
           _sounds.PlayAt(Sound.PartDone, x, 1f + 0.08f * partsDone);
           _punch.Kick(0.8f);
+          _badge.Kick(1.2f);
         }
         if (mood == MachineMood.Blocked && _mood != MachineMood.Blocked) {
           _sounds.PlayAt(Sound.RunDone, x);
-          _punch.Kick(3.5f);
-          _panel.Kick(3f);
+          Kick(3.5f, 3f);
           _flashUntil = time + FinishFlashSeconds;
           _blockedSince = time;
           _reminded = false;
@@ -239,20 +238,26 @@ namespace BottleneckShift.View {
           _reminded = true;
           _sounds.PlayAt(Sound.BlockedReminder, x);
           _panel.Kick(2f);
+          _badge.Kick(2f);
         }
         if (mood == MachineMood.SettingUp && time >= _setupTickAt) {
           _setupTickAt = time + SetupTickSeconds;
           _sounds.PlayAt(Sound.SetupTick, x);
         }
-        if (machine.SetUpFor != _setUpFor) {
+        if (reading.SetUpFor != _setUpFor) {
           _sounds.PlayAt(Sound.SetupDone, x);
-          _punch.Kick(2.5f);
-          _panel.Kick(3f);
+          Kick(2.5f, 3f);
         }
       }
       _mood = mood;
-      _setUpFor = machine.SetUpFor;
+      _setUpFor = reading.SetUpFor;
       _partsDone = partsDone;
+    }
+
+    void Kick(float body, float panel) {
+      _punch.Kick(body);
+      _panel.Kick(panel);
+      _badge.Kick(panel);
     }
 
     void UpdateHum(bool on, float deltaTime) {
@@ -271,27 +276,6 @@ namespace BottleneckShift.View {
     }
 
     public bool HumPlaying => _hum != null && _hum.isPlaying;
-
-    static MachineMood MoodOf(Frame f, Machine machine, ShiftConfig shift) {
-      if (machine.InRun) {
-        return !machine.HandOperated || machine.RunAdvancedOnTick >= f.Number - 1 ? MachineMood.Running : MachineMood.Paused;
-      }
-      if (machine.Blocked) {
-        return MachineMood.Blocked;
-      }
-      if (!f.TryGet<Tote>(machine.Tote, out var tote)) {
-        return MachineMood.Empty;
-      }
-      var route = shift.PartTypes[tote.PartType].Route;
-      var atThisStep = tote.RouteStepsDone < route.Length && route[tote.RouteStepsDone] == machine.MachineIndex;
-      if (!atThisStep) {
-        return MachineMood.WrongParts;
-      }
-      if (machine.SetUpFor != tote.PartType) {
-        return machine.SetupAdvancedOnTick >= f.Number - 1 ? MachineMood.SettingUp : MachineMood.NeedsSetup;
-      }
-      return MachineMood.Ready;
-    }
 
     static Color BodyColor(MachineMood mood, float time) {
       switch (mood) {
@@ -312,83 +296,14 @@ namespace BottleneckShift.View {
 
     public static bool Blink(float time, float perSecond) => Mathf.Repeat(time * perSecond, 1f) < 0.55f;
 
-    void UpdatePanel(Machine machine, ShiftConfig shift, MachineMood mood, float time, float deltaTime) {
-      if (machine.SetUpFor != _setForShown) {
-        _setForShown = machine.SetUpFor;
-        _setForText = _text.Format("machine.setFor", _text.PartType(shift.PartTypes[machine.SetUpFor].Name));
-      }
-      var fill = 0f;
-      var barColor = Look.BarBack;
-      var barBack = Look.BarBack;
-      var stateColor = Look.Text;
-      switch (mood) {
-        case MachineMood.Running when machine.HandOperated:
-          SetState("machine.state.work", Mathf.Min(machine.RunPartsDone + 1, machine.RunParts), machine.RunParts);
-          fill = machine.PartProgress.AsFloat;
-          barColor = Look.MachineRun;
-          break;
-        case MachineMood.Running:
-          SetState("machine.state.run", Mathf.Min(machine.RunPartsDone + 1, machine.RunParts), machine.RunParts);
-          fill = machine.RunProgress.AsFloat;
-          barColor = Look.MachineRun;
-          break;
-        case MachineMood.Paused:
-          SetState("machine.state.paused", Mathf.Min(machine.RunPartsDone + 1, machine.RunParts), machine.RunParts);
-          stateColor = Blink(time, SlowBlinkPerSecond) ? Look.Warn : Look.Text;
-          fill = machine.PartProgress.AsFloat;
-          barColor = Look.Darker(Look.MachineRun, 0.6f);
-          barBack = Look.Darker(Look.MachineRun, 0.3f);
-          break;
-        case MachineMood.Blocked:
-          SetState("machine.state.blocked");
-          fill = 1f;
-          barColor = Color.Lerp(Look.MachineBlocked, Look.Darker(Look.MachineBlocked, 0.7f), Wave(time, BlockedPulsePerSecond));
-          break;
-        case MachineMood.SettingUp:
-        case MachineMood.NeedsSetup:
-          var progress = machine.SetupProgress.AsFloat;
-          if (mood == MachineMood.SettingUp) {
-            SetState("machine.state.setup", Mathf.FloorToInt(progress * 100f));
-          } else {
-            SetState("machine.state.needsSetup");
-            stateColor = Blink(time, SlowBlinkPerSecond) ? Look.Warn : Look.Text;
-          }
-          fill = progress;
-          barColor = Look.MachineSetup;
-          barBack = Look.Darker(Look.MachineSetup, 0.3f);
-          break;
-        case MachineMood.Ready:
-          SetState("machine.state.ready");
-          barBack = Look.Darker(Look.MachineRun, Blink(time, SlowBlinkPerSecond) ? 0.45f : 0.3f);
-          break;
-        case MachineMood.WrongParts:
-          SetState("machine.state.wrongStep");
-          stateColor = Look.Bad;
-          break;
-        default:
-          SetState("machine.state.empty");
-          stateColor = Look.TextDim;
-          break;
-      }
-      _panel.Update(_setForText, Look.PartType(machine.SetUpFor), _stateText, stateColor, fill, barColor, barBack, deltaTime);
-    }
-
-    void SetState(string key, int a = -1, int b = -1) {
-      if (ReferenceEquals(_stateKey, key) && a == _stateA && b == _stateB) {
-        return;
-      }
-      _stateKey = key;
-      _stateA = a;
-      _stateB = b;
-      _stateText = a < 0 ? _text[key] : b < 0 ? _text.Format(key, a) : _text.Format(key, a, b);
-    }
-
     public void Destroy() {
       Object.Destroy(_root.gameObject);
       if (_label != null) {
         Object.Destroy(_label.gameObject);
       }
+      _sign?.Destroy();
       _panel?.Destroy();
+      _badge?.Destroy();
       if (_hum != null) {
         Object.Destroy(_hum.gameObject);
       }

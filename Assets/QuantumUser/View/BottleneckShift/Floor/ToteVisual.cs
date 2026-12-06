@@ -23,6 +23,7 @@ namespace BottleneckShift.View {
     readonly Renderer[] _pieces;
     readonly Transform[] _holes;
     readonly Transform _finishedMark;
+    readonly GameObject _partIcon;
     readonly Transform _shadow;
     readonly float _size;
     readonly Text _label;
@@ -57,6 +58,12 @@ namespace BottleneckShift.View {
       Shapes.Box(_finishedMark, "Pole", new Vector3(size * 0.42f, Look.ToteHeight + 0.18f, size * 0.42f), new Vector3(0.03f, 0.36f, 0.03f), Look.PipDone);
       Shapes.Box(_finishedMark, "Flag", new Vector3(size * 0.42f - 0.09f, Look.ToteHeight + 0.3f, size * 0.42f), new Vector3(0.18f, 0.12f, 0.02f), Look.Finished);
       _finishedMark.gameObject.SetActive(false);
+      _partIcon = Shapes.Group(_body, "Part icon").gameObject;
+      var tile = Shapes.Box(_partIcon.transform, "Tile", Vector3.zero, Vector3.one, Look.IconTile);
+      Meshes.Use(tile, ToteIconMeshes.Tile(partType, size));
+      var icon = Shapes.Box(_partIcon.transform, "Icon", Vector3.zero, Vector3.one, _partColor);
+      Meshes.Use(icon, ToteIconMeshes.Solid(partType, size));
+      _partIcon.SetActive(false);
 
       _pieces = new Renderer[toteLimit];
       _holes = new Transform[toteLimit];
@@ -116,6 +123,12 @@ namespace BottleneckShift.View {
     }
 
     public void Kick(float strength) => _punch.Kick(strength);
+
+    public void ShowPartIcon(bool visible) {
+      if (_partIcon.activeSelf != visible) {
+        _partIcon.SetActive(visible);
+      }
+    }
 
     public bool LabelStale(int partCount, int steps) => partCount != _labelCount || steps != _labelSteps;
 

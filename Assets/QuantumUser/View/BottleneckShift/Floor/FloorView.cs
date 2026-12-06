@@ -72,7 +72,7 @@ namespace BottleneckShift.View {
       };
     }
 
-    public void Sync(QuantumGame game, Camera camera, LocalPlayerSeats seats) {
+    public void Sync(QuantumGame game, Camera camera, LocalPlayerSeats seats, bool clean) {
       var f = game.Frames.Predicted;
       var previous = game.Frames.PredictedPrevious;
       var alpha = game.InterpolationFactor;
@@ -85,8 +85,8 @@ namespace BottleneckShift.View {
         BuildGround(floor);
       }
       MapSeats(game, seats);
-      SyncStations(f, shift, floor, camera, running, time, deltaTime);
-      SyncTotes(f, previous, alpha, shift, floor, camera, running, deltaTime);
+      SyncStations(f, shift, floor, camera, running, clean, time, deltaTime);
+      SyncTotes(f, previous, alpha, shift, floor, camera, running, clean, deltaTime);
       CueShipping(f);
       SyncWorkers(f, previous, alpha, floor, shift, camera, running, time, deltaTime);
       _bursts.Update(time, deltaTime);
@@ -121,7 +121,7 @@ namespace BottleneckShift.View {
       Shapes.Box(_root, "Edge", new Vector3(-size.x / 2f - edge / 2f, EdgeHeight / 2f, 0f), new Vector3(edge, EdgeHeight, size.y), Look.FloorEdge);
     }
 
-    void SyncStations(Frame f, ShiftConfig shift, FloorConfig floor, Camera camera, bool running, float time, float deltaTime) {
+    void SyncStations(Frame f, ShiftConfig shift, FloorConfig floor, Camera camera, bool running, bool clean, float time, float deltaTime) {
       _seen.Clear();
       _panelOrder.Clear();
       foreach (var pair in f.GetComponentIterator<Station>()) {
@@ -133,10 +133,11 @@ namespace BottleneckShift.View {
           _stations.Add(pair.Entity, visual);
           _workVerbs[pair.Entity] = _text.TryGet("prompt.use.WorkParts." + spec.Name, out var verb) ? verb : null;
         }
-        if (f.TryGet<Machine>(pair.Entity, out var machine)) {
-          _machineNames[machine.MachineIndex] = spec.Name;
-          _machineByIndex[machine.MachineIndex] = visual;
-          visual.UpdateMachine(f, machine, shift, running, time, deltaTime);
+        if (f.Has<Machine>(pair.Entity)) {
+          var reading = MachineReading.Read(f, pair.Entity, shift);
+          _machineNames[reading.MachineIndex] = spec.Name;
+          _machineByIndex[reading.MachineIndex] = visual;
+          visual.UpdateMachine(reading, shift, running, clean, time, deltaTime);
           _panelOrder.Add(visual);
         } else {
           visual.UpdateStation(deltaTime);
@@ -147,22 +148,37 @@ namespace BottleneckShift.View {
         if (pair.Component.Kind == StationKind.Dock) {
           _dock = visual;
         }
-        visual.UpdateLabel(camera, _ui);
+        visual.UpdateLabel(camera, _ui, clean);
       }
       RemoveStale(_stations, v => v.Destroy());
-      PlacePanels(camera);
+      if (clean) {
+        PlaceBadges(camera);
+      } else {
+        PlacePanels(camera);
+      }
     }
 
-    void PlacePanels(Camera camera) {
+    void PlaceBadges(Camera camera) {
       var count = Mathf.Min(_panelOrder.Count, _panelX.Length);
       _panelOrder.Sort(LeftToRight);
       for (int i = 0; i < count; i++) {
-        _panelX[i] = _panelOrder[i].PanelScreenAnchor(camera, _ui).x;
+        _panelX[i] = _panelOrder[i].BadgeScreenAnchor(camera, _ui).x;
       }
+      SpreadApart(count, true);
+      var top = _ui.ReferenceScreenHeight - HudLayout.Bottom - PanelGap;
+      for (int i = 0; i < count; i++) {
+        var anchor = _panelOrder[i].BadgeScreenAnchor(camera, _ui);
+        _panelOrder[i].Badge.Place(new Vector2(_panelX[i], Mathf.Min(anchor.y, top - MachineBadge.Height)), _ui.Scale);
+      }
+    }
+
+    float WidthOf(int index, bool badges) => badges ? MachineBadge.Width : _panelOrder[index].Panel.Width;
+
+    void SpreadApart(int count, bool badges) {
       for (int pass = 0; pass < 12; pass++) {
         var moved = false;
         for (int i = 0; i + 1 < count; i++) {
-          var needed = (_panelOrder[i].Panel.Width + _panelOrder[i + 1].Panel.Width) / 2f + PanelGap;
+          var needed = (WidthOf(i, badges) + WidthOf(i + 1, badges)) / 2f + PanelGap;
           var overlap = needed - (_panelX[i + 1] - _panelX[i]);
           if (overlap > 0.01f) {
             _panelX[i] -= overlap / 2f;
@@ -174,6 +190,15 @@ namespace BottleneckShift.View {
           break;
         }
       }
+    }
+
+    void PlacePanels(Camera camera) {
+      var count = Mathf.Min(_panelOrder.Count, _panelX.Length);
+      _panelOrder.Sort(LeftToRight);
+      for (int i = 0; i < count; i++) {
+        _panelX[i] = _panelOrder[i].PanelScreenAnchor(camera, _ui).x;
+      }
+      SpreadApart(count, false);
       var canvasWidth = _ui.ReferenceScreenWidth;
       var hudBottom = _ui.ReferenceScreenHeight - TopBar.Margin - OrdersStrip.CardHeight - PanelGap;
       for (int i = 0; i < count; i++) {
@@ -186,7 +211,8 @@ namespace BottleneckShift.View {
       }
     }
 
-    void SyncTotes(Frame f, Frame previous, float alpha, ShiftConfig shift, FloorConfig floor, Camera camera, bool running, float deltaTime) {
+    void SyncTotes(Frame f, Frame previous, float alpha, ShiftConfig shift, FloorConfig floor, Camera camera, bool running, bool clean,
+      float deltaTime) {
       _seen.Clear();
       foreach (var pair in f.GetComponentIterator<Tote>()) {
         _seen.Add(pair.Entity);
@@ -209,7 +235,8 @@ namespace BottleneckShift.View {
         if (visual.LabelStale(tote.PartCount, tote.RouteStepsDone)) {
           visual.SetLabel(tote.PartCount, tote.RouteStepsDone, _text.Format("tote.label", tote.PartCount, Stage(tote, route)));
         }
-        var change = visual.Update(tote, new Vector3(flat.x, height, flat.y), yaw, partsDone, tote.Place == TotePlace.Floor,
+        visual.ShowPartIcon(clean);
+        var change = visual.Update(tote, new Vector3(flat.x, height, flat.y), yaw, partsDone, tote.Place == TotePlace.Floor && !clean,
           tote.Place == TotePlace.Flying ? SurfaceHeightAt(flat) : 0f, camera, _ui, running, deltaTime);
         CueTote(f, shift, tote, holderFound ? holder : default, holderFound, change, flat);
       }

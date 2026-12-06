@@ -10,6 +10,9 @@ namespace BottleneckShift.View {
     const float DeviceColumnWidth = 340f;
     const float SeatBoxWidth = 330f;
     const float SeatBoxHeight = 98f;
+    const float ViewPillWidth = 300f;
+    const float ViewPillHeight = 52f;
+    const float ViewPillGap = 16f;
 
     sealed class SeatBox {
       public Image Background;
@@ -22,11 +25,13 @@ namespace BottleneckShift.View {
     readonly Text _goal;
     readonly Text _footer;
     readonly SeatBox[] _seatBoxes = new SeatBox[LocalPlayerSeats.MaxSeats];
+    readonly Image[] _viewPills = new Image[2];
+    readonly Text[] _viewWords = new Text[2];
 
     public LobbyPanel(UiKit ui, ScreenText text) {
       _text = text;
       var background = UiKit.Box(ui.Hud, "Lobby", Look.PanelSolid);
-      _root = UiKit.Place(background.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -175f), new Vector2(Width, 700f));
+      _root = UiKit.Place(background.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -HudLayout.Bottom - 14f), new Vector2(Width, 700f));
 
       var y = -14f;
       Line(ui, text["lobby.title"], 60, Look.Text, true, ref y, 68f);
@@ -45,7 +50,9 @@ namespace BottleneckShift.View {
       ActionRow(ui, ref y, "lobby.controls.throw", "lobby.pad.use", SeatAction.Use);
       ActionRow(ui, ref y, "lobby.controls.dash", "lobby.pad.dash", SeatAction.Dash);
       ActionRow(ui, ref y, "lobby.controls.start", "lobby.pad.start", SeatAction.Start);
-      y -= 14f;
+      y -= 18f;
+      ViewRow(ui, ref y);
+      y -= 8f;
       _footer = Line(ui, "", 54, Look.Good, true, ref y, 66f);
       _root.sizeDelta = new Vector2(Width, -y + 14f);
     }
@@ -56,6 +63,20 @@ namespace BottleneckShift.View {
       text.text = value;
       y -= height;
       return text;
+    }
+
+    void ViewRow(UiKit ui, ref float y) {
+      var x = -(ViewPillWidth * 2f + ViewPillGap * 2f + 640f) / 2f;
+      for (int i = 0; i < _viewPills.Length; i++) {
+        _viewPills[i] = ui.Rounded(_root, "View", Look.PanelDim);
+        UiKit.Place(_viewPills[i].rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, 1f), new Vector2(x, y), new Vector2(ViewPillWidth, ViewPillHeight));
+        _viewWords[i] = ui.Text(_viewPills[i].rectTransform, "Word", Look.BodyTextSize, TextAnchor.MiddleCenter, Look.TextDim, bold: true);
+        UiKit.Stretch(_viewWords[i].rectTransform);
+        _viewWords[i].text = _text[i == (int)ViewMode.Debug ? "view.Debug" : "view.Clean"];
+        x += ViewPillWidth + ViewPillGap;
+      }
+      Cell(ui, _text["view.switch"], x + 8f, y, 640f, TextAnchor.MiddleLeft, Look.Text, ViewPillHeight);
+      y -= ViewPillHeight;
     }
 
     SeatBox CreateSeatBox(UiKit ui, int index, float y) {
@@ -88,16 +109,21 @@ namespace BottleneckShift.View {
       y -= RowHeight;
     }
 
-    void Cell(UiKit ui, string value, float x, float y, float width, TextAnchor alignment, Color color) {
+    void Cell(UiKit ui, string value, float x, float y, float width, TextAnchor alignment, Color color, float height = RowHeight) {
       var text = ui.Text(_root, "Cell", Look.BodyTextSize, alignment, color);
-      UiKit.Place(text.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, 1f), new Vector2(x, y), new Vector2(width, RowHeight));
+      UiKit.Place(text.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, 1f), new Vector2(x, y), new Vector2(width, height));
       text.text = value;
     }
 
-    public void Update(Frame f, QuantumGame game, LocalPlayerSeats seats, bool visible) {
+    public void Update(Frame f, QuantumGame game, LocalPlayerSeats seats, bool visible, ViewMode mode) {
       UiKit.Show(_root, visible);
       if (!visible) {
         return;
+      }
+      for (int i = 0; i < _viewPills.Length; i++) {
+        var active = i == (int)mode;
+        _viewPills[i].color = active ? Look.PadUse : Look.PanelDim;
+        _viewWords[i].color = active ? Look.Text : Look.TextDim;
       }
       UiKit.Set(_goal, _text.Format("lobby.goal", _text.Euros(ShiftGlobals.Read(f).ProfitTargetCents), _text.Clock(ShiftGlobals.Read(f).ShiftLengthTicks, f.UpdateRate)));
       var anyJoined = false;

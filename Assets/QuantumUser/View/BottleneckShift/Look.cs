@@ -58,6 +58,12 @@ namespace BottleneckShift.View {
     public static readonly Color UrgentPanel = new Color(0.42f, 0.27f, 0.04f, 0.95f);
     public static readonly Color UrgentPanelFinal = new Color(0.50f, 0.08f, 0.06f, 0.95f);
     public static readonly Color ArrivalFlash = new Color(0.85f, 0.85f, 0.90f, 1f);
+    public static readonly Color IconTile = new Color(0.16f, 0.17f, 0.20f, 1f);
+    public static readonly Color IconDim = new Color(0.45f, 0.47f, 0.50f, 1f);
+    public static readonly Color EmptyTrack = new Color(0.30f, 0.32f, 0.36f, 1f);
+    public static readonly Color HandIdle = new Color(0.55f, 0.57f, 0.62f, 1f);
+    public static readonly Color Gold = new Color(1.00f, 0.82f, 0.20f);
+    public static readonly Color PanelGhost = new Color(0.07f, 0.08f, 0.10f, 0.55f);
 
     static readonly Color[] PlayerColors = {
       new Color(0.95f, 0.26f, 0.21f),
