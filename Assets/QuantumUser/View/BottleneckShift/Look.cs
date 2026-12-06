@@ -7,6 +7,7 @@ namespace BottleneckShift.View {
     public const float RackHeight = 1.3f;
     public const float MachineHeight = 1.0f;
     public const float DockHeight = 0.5f;
+    public const float ShelfHeight = 0.6f;
     public const float ToteHeight = 0.4f;
     public const float CarryHeight = 0.55f;
     public const float WorkerHeight = 1.3f;
@@ -24,6 +25,8 @@ namespace BottleneckShift.View {
     public static readonly Color MachineBlocked = new Color(0.90f, 0.18f, 0.15f);
     public static readonly Color FrontMark = new Color(0.98f, 0.85f, 0.20f);
     public static readonly Color Dock = new Color(0.18f, 0.45f, 0.30f);
+    public static readonly Color Shelf = new Color(0.56f, 0.40f, 0.24f);
+    public static readonly Color ShelfSpot = new Color(0.93f, 0.86f, 0.70f);
     public static readonly Color PipDone = new Color(0.97f, 0.97f, 0.97f);
     public static readonly Color PipOpen = new Color(0.15f, 0.15f, 0.17f);
     public static readonly Color Finished = new Color(0.40f, 0.95f, 0.45f);

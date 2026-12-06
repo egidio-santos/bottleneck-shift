@@ -27,11 +27,13 @@ namespace BottleneckShift.Simulation.Tests {
     public readonly float ToteHalf;
     public readonly float SetDownDistance;
     public readonly float PickUpDistance;
+    public readonly float Reach;
     public readonly List<StationInfo> Stations = new List<StationInfo>();
     public readonly List<SolidBox> Solids = new List<SolidBox>();
     public readonly StationInfo[] Machines;
     public readonly StationInfo[] Racks;
     public readonly StationInfo Dock;
+    public readonly List<StationInfo> Shelves = new List<StationInfo>();
     public readonly List<Vector2> ToteSpots = new List<Vector2>();
     public readonly FloorGrid Grid;
 
@@ -42,6 +44,7 @@ namespace BottleneckShift.Simulation.Tests {
       ToteHalf = driver.Floor.ToteSize.AsFloat / 2f;
       SetDownDistance = WorkerActions.SetDownSpot(f, Photon.Deterministic.FPVector2.Zero, Photon.Deterministic.FPVector2.Right).X.AsFloat;
       PickUpDistance = ToteHalf + WorkerRadius + 0.2f;
+      Reach = driver.Worker.Reach.AsFloat;
 
       foreach (var pair in f.GetComponentIterator<PhysicsCollider2D>()) {
         if (f.Has<Worker>(pair.Entity) || f.Has<Tote>(pair.Entity) || pair.Component.Shape.Type != Shape2DType.Box) {
@@ -66,6 +69,11 @@ namespace BottleneckShift.Simulation.Tests {
           info.MachineIndex = machine.MachineIndex;
           machineCount = Mathf.Max(machineCount, machine.MachineIndex + 1);
         }
+        if (info.Kind == StationKind.Shelf) {
+          info.Slots = new[] { SlotsOf(info, WorkerRadius)[0], SlotsOf(Reversed(info), WorkerRadius)[0] };
+          Shelves.Add(info);
+          continue;
+        }
         info.Slots = SlotsOf(info, WorkerRadius);
         Stations.Add(info);
       }
@@ -81,8 +89,11 @@ namespace BottleneckShift.Simulation.Tests {
 
       Grid = new FloorGrid(FloorSize, Solids, WorkerRadius + 0.05f);
       Stations.ForEach(s => s.Slots = s.Slots.Where(Grid.IsStaticFree).DefaultIfEmpty(s.Slots[0]).ToArray());
+      Shelves.ForEach(s => s.Slots = s.Slots.Where(Grid.IsStaticFree).DefaultIfEmpty(s.Slots[0]).ToArray());
       BuildToteSpots();
     }
+
+    static StationInfo Reversed(StationInfo station) => new StationInfo { Box = station.Box, Front = -station.Front };
 
     static Vector2[] SlotsOf(StationInfo station, float radius) {
       var front = station.Front;
@@ -127,7 +138,9 @@ namespace BottleneckShift.Simulation.Tests {
       return ToteSpots.OrderBy(s => (s - slot).magnitude);
     }
 
-    public StationInfo StationOf(EntityRef entity) => Stations.First(s => s.Entity == entity);
+    public bool WithinReachOfAShelf(Vector2 point) => Shelves.Any(s => s.Box.DistanceTo(point) <= Reach);
+
+    public StationInfo StationOf(EntityRef entity) => Stations.Concat(Shelves).First(s => s.Entity == entity);
   }
 
   public static class VectorConversions {

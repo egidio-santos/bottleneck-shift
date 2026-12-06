@@ -48,6 +48,7 @@ namespace BottleneckShift.Simulation.Tests {
     public static string Tote(EntityRef tote) => "tote " + tote;
     public static string Spot(int spot) => "spot " + spot;
     public static string Together(int machine) => "together " + machine;
+    public static string Shelf(EntityRef shelf) => "shelf " + shelf;
     public const string Release = "release";
   }
 
@@ -152,7 +153,7 @@ namespace BottleneckShift.Simulation.Tests {
         }
       }
       if (stages.Contains(ShipStage)) {
-        var finished = FloorTotes().FirstOrDefault(t => IsFinished(F.Get<Tote>(t)) && Claims.IsFreeFor(TeamClaims.Tote(t), w));
+        var finished = WaitingTotes().FirstOrDefault(t => IsFinished(F.Get<Tote>(t)) && Claims.IsFreeFor(TeamClaims.Tote(t), w));
         if (finished != EntityRef.None) {
           Claims.Take(TeamClaims.Tote(finished), w);
           name = "ship from floor";
@@ -227,6 +228,10 @@ namespace BottleneckShift.Simulation.Tests {
     }
 
     IEnumerable<WorkerActivity> PickUp(WorkerScript w, EntityRef tote) {
+      if (F.Exists(tote) && F.Get<Tote>(tote).Place == TotePlace.OnShelf) {
+        foreach (var a in TakeFromShelf(w, tote)) yield return a;
+        yield break;
+      }
       for (int attempt = 0; attempt < 3 && w.Carried != tote; attempt++) {
         if (!F.Exists(tote) || F.Get<Tote>(tote).Place != TotePlace.Floor) {
           yield break;
@@ -242,6 +247,34 @@ namespace BottleneckShift.Simulation.Tests {
       }
     }
 
+    IEnumerable<WorkerActivity> TakeFromShelf(WorkerScript w, EntityRef tote) {
+      var shelf = Map.StationOf(F.Get<Tote>(tote).Holder);
+      for (int attempt = 0; attempt < 2 && w.Carried != tote; attempt++) {
+        foreach (var a in w.WalkTo(w.FreeSlotOf(shelf))) yield return a;
+        if (!F.Exists(tote) || F.Get<Tote>(tote).Holder != shelf.Entity || w.IsCarrying) {
+          yield break;
+        }
+        foreach (var a in w.Press(DriverButton.Carry, shelf.Entity, shelf.Box.NearestPoint(w.Position))) yield return a;
+      }
+    }
+
+    IEnumerable<WorkerActivity> ParkOnShelf(WorkerScript w, StationInfo shelf) {
+      foreach (var a in w.WalkTo(w.FreeSlotOf(shelf))) yield return a;
+      if (F.Get<Shelf>(shelf.Entity).Tote == EntityRef.None) {
+        foreach (var a in w.Press(DriverButton.Carry, shelf.Entity, shelf.Box.NearestPoint(w.Position))) yield return a;
+      }
+    }
+
+    StationInfo ClaimFreeShelf(WorkerScript w, int m) {
+      var slot = Map.Machines[m].Slots[0];
+      foreach (var shelf in Map.Shelves.OrderBy(s => (s.Center - slot).magnitude)) {
+        if (F.Get<Shelf>(shelf.Entity).Tote == EntityRef.None && Claims.Take(TeamClaims.Shelf(shelf.Entity), w)) {
+          return shelf;
+        }
+      }
+      return null;
+    }
+
     Vector2? BestStandPoint(WorkerScript w, Vector2 center, float distance) {
       var position = w.Position;
       var others = _team.Workers.Where(o => o != w).Select(o => o.Position).ToArray();
@@ -249,7 +282,7 @@ namespace BottleneckShift.Simulation.Tests {
       var bestCost = float.MaxValue;
       foreach (var side in Sides) {
         var stand = center + side * distance;
-        if (!Map.Grid.IsFree(stand) || others.Any(o => (o - stand).magnitude < Map.WorkerRadius * 2f)) {
+        if (!Map.Grid.IsFree(stand) || others.Any(o => (o - stand).magnitude < Map.WorkerRadius * 2f) || Map.WithinReachOfAShelf(stand)) {
           continue;
         }
         var cost = (stand - position).magnitude;
@@ -290,6 +323,12 @@ namespace BottleneckShift.Simulation.Tests {
           foreach (var a in SwapAndRun(w, m)) yield return a;
           Claims.Drop(TeamClaims.Unload(m), w);
           Claims.Drop(TeamClaims.Feed(m), w);
+          continue;
+        }
+        var shelf = Policy.ParkOnShelves ? ClaimFreeShelf(w, m) : null;
+        if (shelf != null) {
+          foreach (var a in ParkOnShelf(w, shelf)) yield return a;
+          Claims.Drop(TeamClaims.Shelf(shelf.Entity), w);
           continue;
         }
         var spot = ClaimWaitingSpot(w, m);
@@ -520,7 +559,7 @@ namespace BottleneckShift.Simulation.Tests {
     IEnumerable<WorkerActivity> Release(WorkerScript w, int partType, int parts) {
       var rack = Map.Racks[partType];
       foreach (var a in w.WalkTo(w.FreeSlotOf(rack))) yield return a;
-      foreach (var a in w.PressRepeatedly(DriverButton.Use, rack.Entity, rack.Box.NearestPoint(w.Position), parts, WorkerActivity.Releasing)) yield return a;
+      foreach (var a in w.PressRepeatedly(DriverButton.Carry, rack.Entity, rack.Box.NearestPoint(w.Position), parts, WorkerActivity.Releasing)) yield return a;
       if (w.IsCarrying) {
         _lastReleasedType = partType;
         Releases.Add(new ReleaseRecord(Clock, partType, F.Get<Tote>(w.Carried).PartCount));
@@ -608,6 +647,16 @@ namespace BottleneckShift.Simulation.Tests {
       return result;
     }
 
+    IEnumerable<EntityRef> WaitingTotes() {
+      var result = new List<EntityRef>();
+      foreach (var pair in F.GetComponentIterator<Tote>()) {
+        if (pair.Component.Place == TotePlace.Floor || pair.Component.Place == TotePlace.OnShelf) {
+          result.Add(pair.Entity);
+        }
+      }
+      return result;
+    }
+
     int QueuePriorityTick(int partType, int setUpFor) {
       var earliestDue = int.MaxValue;
       foreach (var pair in F.GetComponentIterator<Order>()) {
@@ -636,7 +685,7 @@ namespace BottleneckShift.Simulation.Tests {
 
     EntityRef ChooseWaitingTote(int m, WorkerScript w) {
       var setUpFor = MachineAt(m).SetUpFor;
-      return FloorTotes()
+      return WaitingTotes()
         .Where(t => Claims.IsFreeFor(TeamClaims.Tote(t), w))
         .Where(t => {
           var tote = F.Get<Tote>(t);

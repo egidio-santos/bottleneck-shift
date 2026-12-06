@@ -4,6 +4,7 @@ namespace Quantum {
   public enum ThrowOutcome {
     Breaks,
     LandsOnMachine,
+    LandsOnShelf,
     Ships,
     Caught
   }
@@ -25,14 +26,20 @@ namespace Quantum {
   }
 
   public static unsafe class ToteThrows {
+    enum AimTier {
+      OnTheLine,
+      InTheCone,
+      ShelfInTheCone
+    }
+
     readonly struct Candidate {
       public readonly EntityRef Entity;
-      public readonly bool OnLine;
+      public readonly AimTier Tier;
       public readonly FP Rank;
 
-      public Candidate(EntityRef entity, bool onLine, FP rank) {
+      public Candidate(EntityRef entity, AimTier tier, FP rank) {
         Entity = entity;
-        OnLine = onLine;
+        Tier = tier;
         Rank = rank;
       }
 
@@ -40,7 +47,7 @@ namespace Quantum {
         if (other.Entity == EntityRef.None) {
           return true;
         }
-        return OnLine != other.OnLine ? OnLine : Rank < other.Rank;
+        return Tier != other.Tier ? Tier < other.Tier : Rank < other.Rank;
       }
     }
 
@@ -95,31 +102,37 @@ namespace Quantum {
       var best = default(Candidate);
       foreach (var pair in f.Unsafe.GetComponentBlockIterator<Machine>()) {
         if (pair.Component->Tote == EntityRef.None && !IsAwaitingAThrow(f, pair.Entity)) {
-          ConsiderStation(f, pair.Entity, line, coneCos, ref best);
+          ConsiderStation(f, pair.Entity, line, coneCos, AimTier.InTheCone, ref best);
         }
       }
       if (ToteRules.IsFinished(ShiftAssets.Shift(f), tote)) {
         foreach (var pair in f.Unsafe.GetComponentBlockIterator<Dock>()) {
-          ConsiderStation(f, pair.Entity, line, coneCos, ref best);
+          ConsiderStation(f, pair.Entity, line, coneCos, AimTier.InTheCone, ref best);
+        }
+      }
+      foreach (var pair in f.Unsafe.GetComponentBlockIterator<Shelf>()) {
+        if (pair.Component->Tote == EntityRef.None && !IsAwaitingAThrow(f, pair.Entity)) {
+          ConsiderStation(f, pair.Entity, line, coneCos, AimTier.ShelfInTheCone, ref best);
         }
       }
       foreach (var pair in f.Unsafe.GetComponentBlockIterator<Worker>()) {
         if (pair.Entity != thrower && pair.Component->Tote == EntityRef.None && !IsAwaitingAThrow(f, pair.Entity)) {
           var center = f.Get<Transform2D>(pair.Entity).Position;
           var onLine = line.HitsCircle(center, config.CatchRadius, out var entry);
-          Consider(pair.Entity, center, onLine, entry, line, coneCos, ref best);
+          Consider(pair.Entity, center, onLine, entry, line, coneCos, AimTier.InTheCone, ref best);
         }
       }
       return best;
     }
 
-    static void ConsiderStation(Frame f, EntityRef entity, ThrowLine line, FP coneCos, ref Candidate best) {
+    static void ConsiderStation(Frame f, EntityRef entity, ThrowLine line, FP coneCos, AimTier coneTier, ref Candidate best) {
       var center = f.Get<Transform2D>(entity).Position;
       var onLine = line.HitsBox(center, f.Get<Station>(entity).HalfSize, out var entry);
-      Consider(entity, center, onLine, entry, line, coneCos, ref best);
+      Consider(entity, center, onLine, entry, line, coneCos, coneTier, ref best);
     }
 
-    static void Consider(EntityRef entity, FPVector2 landing, bool onLine, FP entry, ThrowLine line, FP coneCos, ref Candidate best) {
+    static void Consider(EntityRef entity, FPVector2 landing, bool onLine, FP entry, ThrowLine line, FP coneCos, AimTier coneTier,
+      ref Candidate best) {
       var toLanding = landing - line.Origin;
       var distance = toLanding.Magnitude;
       if (distance > line.Length || distance < FP.EN3) {
@@ -129,7 +142,7 @@ namespace Quantum {
       if (!onLine && cos < coneCos) {
         return;
       }
-      var candidate = new Candidate(entity, onLine, onLine ? entry : -cos);
+      var candidate = onLine ? new Candidate(entity, AimTier.OnTheLine, entry) : new Candidate(entity, coneTier, -cos);
       if (candidate.BeatsOrNone(best)) {
         best = candidate;
       }
@@ -155,6 +168,9 @@ namespace Quantum {
       }
       if (f.Has<Dock>(target)) {
         return ToteRules.IsFinished(ShiftAssets.Shift(f), tote) ? ThrowOutcome.Ships : ThrowOutcome.Breaks;
+      }
+      if (f.Unsafe.TryGetPointer<Shelf>(target, out var shelf)) {
+        return shelf->Tote == EntityRef.None && !IsAwaitingAThrow(f, target) ? ThrowOutcome.LandsOnShelf : ThrowOutcome.Breaks;
       }
       return ThrowOutcome.Breaks;
     }
@@ -234,6 +250,11 @@ namespace Quantum {
       if (f.Has<Dock>(target) && ToteRules.IsFinished(ShiftAssets.Shift(f), tote)) {
         f.Events.ToteLanded(toteEntity, target, position, true);
         ToteRules.Ship(f, toteEntity);
+        return;
+      }
+      if (f.Unsafe.TryGetPointer<Shelf>(target, out var shelf) && shelf->Tote == EntityRef.None) {
+        ToteRules.SetOnShelf(f, toteEntity, target);
+        f.Events.ToteLanded(toteEntity, target, position, false);
         return;
       }
       Break(f, toteEntity, tote, target, position);

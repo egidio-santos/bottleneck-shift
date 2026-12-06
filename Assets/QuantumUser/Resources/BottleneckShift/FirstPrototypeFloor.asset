@@ -185,6 +185,78 @@ MonoBehaviour:
     View:
       Id:
         Value: 0
+  - Name: Shelf 1
+    Kind: 3
+    Position:
+      X:
+        RawValue: 88474
+      Y:
+        RawValue: -206438
+    Size:
+      X:
+        RawValue: 52429
+      Y:
+        RawValue: 45875
+    Front:
+      X:
+        RawValue: 0
+      Y:
+        RawValue: 65536
+    PartType: 0
+    HandOperated: 0
+    ProcessSecondsByWorkerCount: []
+    SetupSecondsByWorkerCount: []
+    View:
+      Id:
+        Value: 0
+  - Name: Shelf 2
+    Kind: 3
+    Position:
+      X:
+        RawValue: 160563
+      Y:
+        RawValue: -206438
+    Size:
+      X:
+        RawValue: 52429
+      Y:
+        RawValue: 45875
+    Front:
+      X:
+        RawValue: 0
+      Y:
+        RawValue: 65536
+    PartType: 0
+    HandOperated: 0
+    ProcessSecondsByWorkerCount: []
+    SetupSecondsByWorkerCount: []
+    View:
+      Id:
+        Value: 0
+  - Name: Shelf 3
+    Kind: 3
+    Position:
+      X:
+        RawValue: 232653
+      Y:
+        RawValue: -206438
+    Size:
+      X:
+        RawValue: 52429
+      Y:
+        RawValue: 45875
+    Front:
+      X:
+        RawValue: 0
+      Y:
+        RawValue: 65536
+    PartType: 0
+    HandOperated: 0
+    ProcessSecondsByWorkerCount: []
+    SetupSecondsByWorkerCount: []
+    View:
+      Id:
+        Value: 0
   WorkerStartPoints:
   - X:
       RawValue: -196608

@@ -50,6 +50,10 @@ namespace Quantum {
         return;
       }
       switch (preview.Action) {
+        case CarryAction.TakePart:
+        case CarryAction.AddPart:
+          AddPart(f, workerEntity, f.Unsafe.GetPointer<Rack>(worker->Target)->PartType);
+          break;
         case CarryAction.PickUpTote:
           PickUpFromFloor(f, workerEntity, worker->Target);
           break;
@@ -68,6 +72,15 @@ namespace Quantum {
         case CarryAction.SwapTotes:
           SwapOnMachine(f, workerEntity, worker->Target);
           break;
+        case CarryAction.PutOnShelf:
+          PutOnShelf(f, workerEntity, worker->Target);
+          break;
+        case CarryAction.TakeFromShelf:
+          TakeFromShelf(f, workerEntity, worker->Target);
+          break;
+        case CarryAction.SwapAtShelf:
+          SwapAtShelf(f, workerEntity, worker->Target);
+          break;
         case CarryAction.CancelThrow:
           worker->AimTicks = 0;
           break;
@@ -84,6 +97,30 @@ namespace Quantum {
       ToteRules.Place(f, brought, TotePlace.OnMachine, machineEntity);
       ToteRules.Place(f, finished, TotePlace.Carried, workerEntity);
       worker->Tote = finished;
+    }
+
+    static void PutOnShelf(Frame f, EntityRef workerEntity, EntityRef shelfEntity) {
+      var worker = f.Unsafe.GetPointer<Worker>(workerEntity);
+      var tote = worker->Tote;
+      worker->Tote = EntityRef.None;
+      ToteRules.SetOnShelf(f, tote, shelfEntity);
+    }
+
+    static void TakeFromShelf(Frame f, EntityRef workerEntity, EntityRef shelfEntity) {
+      var shelf = f.Unsafe.GetPointer<Shelf>(shelfEntity);
+      var tote = shelf->Tote;
+      shelf->Tote = EntityRef.None;
+      ToteRules.Place(f, tote, TotePlace.Carried, workerEntity);
+      f.Unsafe.GetPointer<Worker>(workerEntity)->Tote = tote;
+    }
+
+    static void SwapAtShelf(Frame f, EntityRef workerEntity, EntityRef shelfEntity) {
+      var worker = f.Unsafe.GetPointer<Worker>(workerEntity);
+      var shelved = f.Unsafe.GetPointer<Shelf>(shelfEntity)->Tote;
+      var brought = worker->Tote;
+      ToteRules.SetOnShelf(f, brought, shelfEntity);
+      ToteRules.Place(f, shelved, TotePlace.Carried, workerEntity);
+      worker->Tote = shelved;
     }
 
     static void PickUpFromFloor(Frame f, EntityRef workerEntity, EntityRef tote) {
@@ -139,9 +176,6 @@ namespace Quantum {
         return;
       }
       switch (preview.Action) {
-        case UseAction.AddPart:
-          AddPart(f, workerEntity, f.Unsafe.GetPointer<Rack>(target)->PartType);
-          break;
         case UseAction.SetUp:
           AdvanceSetup(f, workerEntity, f.Unsafe.GetPointer<Machine>(target));
           break;

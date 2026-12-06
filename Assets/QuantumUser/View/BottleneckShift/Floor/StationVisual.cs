@@ -29,6 +29,7 @@ namespace BottleneckShift.View {
     readonly Sounds _sounds;
     readonly AudioSource _hum;
     readonly Vector3 _labelAnchor;
+    readonly Vector2 _labelLift;
     readonly Vector3 _badgeAnchor;
     readonly float _backSide;
     readonly float _humPitch;
@@ -67,16 +68,24 @@ namespace BottleneckShift.View {
       Height = HeightOf(station.Kind);
       var size = HalfSize * 2f;
 
-      var bodyColor = station.Kind switch {
-        StationKind.Rack => Look.Darker(Look.PartType(spec.PartType), 0.55f),
-        StationKind.Dock => Look.Dock,
-        _ => Look.MachineIdle,
-      };
-      _body = Shapes.Box(_bodyGroup, "Body", new Vector3(0f, Height / 2f, 0f), new Vector3(size.x, Height, size.y), bodyColor);
-      _frontMark = AddFrontMark(Front, size);
+      if (station.Kind == StationKind.Shelf) {
+        _body = AddBench(size, ShiftAssets.Floor(f).ToteSize.AsFloat);
+      } else {
+        var bodyColor = station.Kind switch {
+          StationKind.Rack => Look.Darker(Look.PartType(spec.PartType), 0.55f),
+          StationKind.Dock => Look.Dock,
+          _ => Look.MachineIdle,
+        };
+        _body = Shapes.Box(_bodyGroup, "Body", new Vector3(0f, Height / 2f, 0f), new Vector3(size.x, Height, size.y), bodyColor);
+        _frontMark = AddFrontMark(Front, size);
+      }
 
       _backSide = Mathf.Abs(Front.x) > Mathf.Abs(Front.y) ? -Mathf.Sign(Front.x) : 0f;
-      _labelAnchor = _root.position + new Vector3(_backSide * HalfSize.x, Height, HalfSize.y);
+      var labelBelow = station.Kind == StationKind.Shelf;
+      _labelAnchor = labelBelow
+        ? _root.position + new Vector3(0f, 0f, -HalfSize.y)
+        : _root.position + new Vector3(_backSide * HalfSize.x, Height, HalfSize.y);
+      _labelLift = labelBelow ? new Vector2(0f, -2f) : new Vector2(0f, 6f);
       _badgeAnchor = _root.position + new Vector3(0f, Height + BadgeLiftMetres, HalfSize.y);
       switch (station.Kind) {
         case StationKind.Rack:
@@ -92,6 +101,10 @@ namespace BottleneckShift.View {
           _sign.ShowGlyph(Glyph.Truck, Look.Text);
           _sign.SetFrame(Look.Finished);
           _sign.SetTile(Look.Dock);
+          break;
+        case StationKind.Shelf:
+          _label = ui.Text(ui.StationLabels, "Label " + spec.Name, Look.BodyTextSize, TextAnchor.UpperCenter, Look.Text, bold: true);
+          _label.text = text["station.Shelf"];
           break;
         case StationKind.Machine:
           var machine = f.Get<Machine>(entity);
@@ -125,6 +138,7 @@ namespace BottleneckShift.View {
     public static float HeightOf(StationKind kind) => kind switch {
       StationKind.Rack => Look.RackHeight,
       StationKind.Dock => Look.DockHeight,
+      StationKind.Shelf => Look.ShelfHeight,
       _ => Look.MachineHeight,
     };
 
@@ -136,6 +150,33 @@ namespace BottleneckShift.View {
       var position = front * (offset + FrontMarkDepth / 2f + 0.02f);
       var markSize = alongX ? new Vector3(size.x, 0.02f, FrontMarkDepth) : new Vector3(FrontMarkDepth, 0.02f, size.y);
       return Shapes.Box(_root, "Front", new Vector3(position.x, 0.01f, position.y), markSize, Look.FrontMark);
+    }
+
+    Renderer AddBench(Vector2 size, float toteSize) {
+      const float topThickness = 0.08f;
+      const float leg = 0.08f;
+      const float legInset = 0.06f;
+      const float lowerBoardHeight = 0.18f;
+      const float spotLine = 0.035f;
+      var top = Shapes.Box(_bodyGroup, "Top", new Vector3(0f, Height - topThickness / 2f, 0f), new Vector3(size.x, topThickness, size.y), Look.Shelf);
+      var legX = size.x / 2f - legInset - leg / 2f;
+      var legZ = size.y / 2f - legInset - leg / 2f;
+      var legHeight = Height - topThickness;
+      foreach (var x in new[] { -legX, legX }) {
+        foreach (var z in new[] { -legZ, legZ }) {
+          Shapes.Box(_bodyGroup, "Leg", new Vector3(x, legHeight / 2f, z), new Vector3(leg, legHeight, leg), Look.Darker(Look.Shelf, 0.7f));
+        }
+      }
+      Shapes.Box(_bodyGroup, "Lower board", new Vector3(0f, lowerBoardHeight, 0f), new Vector3(size.x - 2f * legInset, 0.04f, size.y - 2f * legInset),
+        Look.Darker(Look.Shelf, 0.8f));
+      var spot = Shapes.Group(_bodyGroup, "Tote spot");
+      spot.localPosition = new Vector3(0f, Height + 0.004f, 0f);
+      var half = toteSize / 2f + spotLine;
+      foreach (var side in new[] { -1f, 1f }) {
+        Shapes.Box(spot, "Spot edge", new Vector3(0f, 0f, side * (half - spotLine / 2f)), new Vector3(half * 2f, 0.008f, spotLine), Look.ShelfSpot);
+        Shapes.Box(spot, "Spot edge", new Vector3(side * (half - spotLine / 2f), 0f, 0f), new Vector3(spotLine, 0.008f, half * 2f), Look.ShelfSpot);
+      }
+      return top;
     }
 
     void AddRawParts(int partType, Vector2 size) {
@@ -156,7 +197,7 @@ namespace BottleneckShift.View {
       if (_label != null) {
         UiKit.Show(_label, !clean);
         if (!clean) {
-          ui.PinToWorld(_label.rectTransform, camera, _labelAnchor, new Vector2(0f, 6f));
+          ui.PinToWorld(_label.rectTransform, camera, _labelAnchor, _labelLift);
         }
       }
       if (_sign != null) {

@@ -139,9 +139,9 @@ namespace BottleneckShift.Simulation.Tests {
     [Test]
     public void AWorkerCarryingATote_DoesNotCatch_TheToteFliesOverAndBreaksOnTheFloor() {
       using var driver = Running(2);
-      driver.PlaceAt(1, At(0f, -1.5f), FPVector2.Up);
+      driver.PlaceAt(1, At(0f, -0.5f), FPVector2.Up);
       var theirs = driver.HandTote(1, Bracket, 1, Raw);
-      driver.PlaceAt(0, At(-2f, -1.5f), FPVector2.Right);
+      driver.PlaceAt(0, At(-2f, -0.5f), FPVector2.Right);
       driver.HandTote(0, Flange, 2, Raw);
 
       driver.ThrowAndWait(0);
@@ -209,8 +209,8 @@ namespace BottleneckShift.Simulation.Tests {
     [Test]
     public void AFreeHandedWorkerWhoStepsIntoTheLine_CatchesIt() {
       using var driver = Running(2);
-      driver.PlaceAt(1, At(1f, 0.1f), FPVector2.Down);
-      driver.PlaceAt(0, At(-2f, -1.5f), FPVector2.Right);
+      driver.PlaceAt(1, At(1f, 1.1f), FPVector2.Down);
+      driver.PlaceAt(0, At(-2f, -0.5f), FPVector2.Right);
       var tote = driver.HandTote(0, Flange, 2, Raw);
       Assert.AreEqual(ThrowOutcome.Breaks, AimOf(driver, 0).Outcome, "nobody is in the line when the throw leaves");
 
@@ -395,11 +395,9 @@ namespace BottleneckShift.Simulation.Tests {
     }
 
     [Test]
-    public void UseAtARackAndAtAMachine_WorksAsBefore_WhileCarryingATote() {
+    public void UseAtAMachine_WorksTheRun_WhileCarryingATote() {
       using var driver = Running();
-      driver.ReleaseAt(0, "Flange rack", 1);
-      driver.Hold(0, DriverButton.Use, 3 * driver.AimTicksNeeded);
-      Assert.AreEqual(2, driver.ToteState(driver.CarriedTote(0)).PartCount, "the held press adds one Part and throws nothing");
+      driver.HandTote(0, Bracket, 1, Raw);
 
       driver.LoadDirectly("Saw", Flange, 3, Raw);
       driver.TeleportTo(0, "Saw");
@@ -447,6 +445,10 @@ namespace BottleneckShift.Simulation.Tests {
           case ThrowOutcome.Ships:
             Assert.AreEqual((tote, aim.Target, true), driver.Landed[landed], what);
             break;
+          case ThrowOutcome.LandsOnShelf:
+            Assert.AreEqual((tote, aim.Target, false), driver.Landed[landed], what);
+            Assert.AreEqual(tote, driver.Frame.Get<Shelf>(aim.Target).Tote, what);
+            break;
           case ThrowOutcome.Caught:
             Assert.AreEqual(caught + 1, driver.Caught.Count, what);
             Assert.AreEqual(aim.Target, driver.Caught[caught].Worker, what);
@@ -476,6 +478,9 @@ namespace BottleneckShift.Simulation.Tests {
         machine->Tote = EntityRef.None;
         machine->Blocked = false;
         machine->InRun = false;
+      }
+      foreach (var pair in driver.Frame.GetComponentIterator<Shelf>()) {
+        driver.Frame.Unsafe.GetPointer<Shelf>(pair.Entity)->Tote = EntityRef.None;
       }
       for (int player = 0; player < 2; player++) {
         driver.Frame.Unsafe.GetPointer<Worker>(driver.WorkerOf(player))->Tote = EntityRef.None;

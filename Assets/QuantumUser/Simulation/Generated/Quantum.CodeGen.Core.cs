@@ -83,12 +83,14 @@ namespace Quantum {
     Rack,
     Machine,
     Dock,
+    Shelf,
   }
   public enum TotePlace : int {
     Floor,
     Carried,
     OnMachine,
     Flying,
+    OnShelf,
   }
   [System.FlagsAttribute()]
   public enum InputButtons : int {
@@ -640,6 +642,24 @@ namespace Quantum {
     }
   }
   [StructLayout(LayoutKind.Explicit)]
+  public unsafe partial struct Shelf : Quantum.IComponent {
+    public const Int32 SIZE = 8;
+    public const Int32 ALIGNMENT = 8;
+    [FieldOffset(0)]
+    public EntityRef Tote;
+    public override readonly Int32 GetHashCode() {
+      unchecked { 
+        var hash = 9341;
+        hash = hash * 31 + Tote.GetHashCode();
+        return hash;
+      }
+    }
+    public static void Serialize(void* ptr, FrameSerializer serializer) {
+      var p = (Shelf*)ptr;
+      EntityRef.Serialize(&p->Tote, serializer);
+    }
+  }
+  [StructLayout(LayoutKind.Explicit)]
   public unsafe partial struct Station : Quantum.IComponent {
     public const Int32 SIZE = 40;
     public const Int32 ALIGNMENT = 8;
@@ -849,6 +869,7 @@ namespace Quantum {
       private ComponentSignals _componentSignals_PhysicsJoints2D = CreateComponentSignals<PhysicsJoints2D>(frame);
       private ComponentSignals _componentSignals_PhysicsJoints3D = CreateComponentSignals<PhysicsJoints3D>(frame);
       private ComponentSignals _componentSignals_Rack = CreateComponentSignals<Quantum.Rack>(frame);
+      private ComponentSignals _componentSignals_Shelf = CreateComponentSignals<Quantum.Shelf>(frame);
       private ComponentSignals _componentSignals_Station = CreateComponentSignals<Quantum.Station>(frame);
       private ComponentSignals _componentSignals_Tote = CreateComponentSignals<Quantum.Tote>(frame);
       private ComponentSignals _componentSignals_Transform2D = CreateComponentSignals<Transform2D>(frame);
@@ -951,6 +972,7 @@ namespace Quantum {
         registry.Register<Quantum.RefusalReason>(4);
         registry.Register<Shape2D>(Shape2D.SIZE);
         registry.Register<Shape3D>(Shape3D.SIZE);
+        registry.Register<Quantum.Shelf>(Quantum.Shelf.SIZE);
         registry.Register<Quantum.ShiftMoney>(Quantum.ShiftMoney.SIZE);
         registry.Register<Quantum.ShiftPhase>(4);
         registry.Register<Quantum.ShiftTally>(Quantum.ShiftTally.SIZE);
@@ -977,6 +999,7 @@ namespace Quantum {
         registry.Register<Quantum.Machine>(Quantum.Machine.Serialize, null, null, ComponentFlags.None);
         registry.Register<Quantum.Order>(Quantum.Order.Serialize, null, null, ComponentFlags.None);
         registry.Register<Quantum.Rack>(Quantum.Rack.Serialize, null, null, ComponentFlags.None);
+        registry.Register<Quantum.Shelf>(Quantum.Shelf.Serialize, null, null, ComponentFlags.None);
         registry.Register<Quantum.Station>(Quantum.Station.Serialize, null, null, ComponentFlags.None);
         registry.Register<Quantum.Tote>(Quantum.Tote.Serialize, null, null, ComponentFlags.None);
         registry.Register<Quantum.Worker>(Quantum.Worker.Serialize, null, null, ComponentFlags.None);

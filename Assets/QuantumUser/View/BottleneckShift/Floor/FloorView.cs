@@ -227,16 +227,18 @@ namespace BottleneckShift.View {
         var height = tote.Place switch {
           TotePlace.Carried => holderFound && holder.IsAiming ? Look.CarryHeight + AimLift : Look.CarryHeight,
           TotePlace.OnMachine => Look.MachineHeight,
+          TotePlace.OnShelf => Look.ShelfHeight,
           TotePlace.Flying => FlightHeight(f, tote, flat),
           _ => 0f,
         };
+        var restsOnFloorOrShelf = tote.Place == TotePlace.Floor || tote.Place == TotePlace.OnShelf;
         var yaw = tote.Place == TotePlace.Carried && holderFound ? Look.Yaw(Look.Flat(holder.Facing)) : 0f;
         var partsDone = tote.Place == TotePlace.OnMachine && f.TryGet<Machine>(tote.Holder, out var machine) && machine.InRun ? machine.RunPartsDone : 0;
         if (visual.LabelStale(tote.PartCount, tote.RouteStepsDone)) {
           visual.SetLabel(tote.PartCount, tote.RouteStepsDone, _text.Format("tote.label", tote.PartCount, Stage(tote, route)));
         }
         visual.ShowPartIcon(clean);
-        var change = visual.Update(tote, new Vector3(flat.x, height, flat.y), yaw, partsDone, tote.Place == TotePlace.Floor && !clean,
+        var change = visual.Update(tote, new Vector3(flat.x, height, flat.y), yaw, partsDone, restsOnFloorOrShelf && !clean,
           tote.Place == TotePlace.Flying ? SurfaceHeightAt(flat) : 0f, camera, _ui, running, deltaTime);
         CueTote(f, shift, tote, holderFound ? holder : default, holderFound, change, flat);
       }

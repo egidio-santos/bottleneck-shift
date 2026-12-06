@@ -103,6 +103,17 @@ namespace Quantum.Prototypes.Unity {
     }
   }
   [System.SerializableAttribute()]
+  public unsafe partial class ShelfPrototype : Quantum.QuantumUnityPrototypeAdapter<Quantum.Prototypes.ShelfPrototype> {
+    public Quantum.QuantumEntityPrototype Tote;
+    partial void ConvertUser(Quantum.QuantumEntityPrototypeConverter converter, ref Quantum.Prototypes.ShelfPrototype prototype);
+    public override Quantum.Prototypes.ShelfPrototype Convert(Quantum.QuantumEntityPrototypeConverter converter) {
+      var result = new Quantum.Prototypes.ShelfPrototype();
+      converter.Convert(this.Tote, out result.Tote);
+      ConvertUser(converter, ref result);
+      return result;
+    }
+  }
+  [System.SerializableAttribute()]
   public unsafe partial class TotePrototype : Quantum.QuantumUnityPrototypeAdapter<Quantum.Prototypes.TotePrototype> {
     public Int32 PartType;
     public Int32 PartCount;

@@ -6,12 +6,12 @@ namespace BottleneckShift.Simulation.Tests {
 
   public unsafe class ReleaseTests {
     [Test]
-    public void Use_AtRackWithEmptyHands_CreatesAToteWithOneRawPartAndPaysForIt() {
+    public void Carry_AtRackWithEmptyHands_CreatesAToteWithOneRawPartAndPaysForIt() {
       using var driver = ShiftDriver.Create();
       driver.StartShift();
       driver.TeleportTo(0, "Bracket rack");
 
-      driver.Press(0, DriverButton.Use);
+      driver.Press(0, DriverButton.Carry);
 
       var tote = driver.ToteState(driver.CarriedTote(0));
       Assert.AreEqual(1, tote.PartType);
@@ -24,13 +24,13 @@ namespace BottleneckShift.Simulation.Tests {
     }
 
     [Test]
-    public void Use_WithTheBackToTheRack_ReleasesNothing() {
+    public void Carry_WithTheBackToTheRack_ReleasesNothing() {
       using var driver = ShiftDriver.Create();
       driver.StartShift();
       driver.TeleportTo(0, "Flange rack");
       driver.Frame.Unsafe.GetPointer<Worker>(driver.WorkerOf(0))->Facing = driver.Frame.Get<Station>(driver.Station("Flange rack")).Front;
 
-      driver.Press(0, DriverButton.Use);
+      driver.Press(0, DriverButton.Carry);
 
       Assert.AreEqual(EntityRef.None, driver.WorkerState(0).Target);
       Assert.AreEqual(EntityRef.None, driver.CarriedTote(0));
@@ -38,13 +38,13 @@ namespace BottleneckShift.Simulation.Tests {
     }
 
     [Test]
-    public void Use_AtRack_AddsOnePartPerPressUpToTheToteLimit() {
+    public void Carry_AtRackWithAMatchingRawTote_AddsOnePartPerPressUpToTheToteLimit() {
       using var driver = ShiftDriver.Create();
       driver.StartShift();
       driver.TeleportTo(0, "Flange rack");
 
       for (int i = 0; i < 7; i++) {
-        driver.Press(0, DriverButton.Use);
+        driver.Press(0, DriverButton.Carry);
       }
 
       Assert.AreEqual(6, driver.ToteState(driver.CarriedTote(0)).PartCount);
@@ -54,18 +54,18 @@ namespace BottleneckShift.Simulation.Tests {
     }
 
     [Test]
-    public void Use_HoldingTheButton_ReleasesOnlyOnePart() {
+    public void Carry_HoldingTheButton_ReleasesOnlyOnePart() {
       using var driver = ShiftDriver.Create();
       driver.StartShift();
       driver.TeleportTo(0, "Flange rack");
 
-      driver.Hold(0, DriverButton.Use, 64);
+      driver.Hold(0, DriverButton.Carry, 64);
 
       Assert.AreEqual(1, driver.ToteState(driver.CarriedTote(0)).PartCount);
     }
 
     [Test]
-    public void Use_AtRackOfAnotherPartType_IsRefused() {
+    public void Carry_AtRackOfAnotherPartType_IsRefused() {
       using var driver = ShiftDriver.Create();
       driver.StartShift();
       driver.ReleaseAt(0, "Flange rack", 2);
@@ -80,7 +80,7 @@ namespace BottleneckShift.Simulation.Tests {
     }
 
     [Test]
-    public void Use_AtRackWithPartsThatAreNoLongerRaw_IsRefused() {
+    public void Carry_AtRackWithPartsThatAreNoLongerRaw_IsRefused() {
       using var driver = ShiftDriver.Create();
       driver.StartShift();
       driver.ReleaseAt(0, "Flange rack", 1);
@@ -90,6 +90,42 @@ namespace BottleneckShift.Simulation.Tests {
 
       Assert.AreEqual(1, driver.ToteState(driver.CarriedTote(0)).PartCount);
       Assert.AreEqual(new[] { RefusalReason.PartsNotRaw }, driver.Refusals.ToArray());
+    }
+
+    [Test]
+    public void Use_AtRackWithEmptyHands_DoesNothing() {
+      using var driver = ShiftDriver.Create();
+      driver.StartShift();
+      driver.TeleportTo(0, "Flange rack");
+
+      driver.Press(0, DriverButton.Use);
+      driver.Hold(0, DriverButton.Use, 64);
+
+      Assert.AreEqual(EntityRef.None, driver.CarriedTote(0));
+      Assert.AreEqual(0, driver.Tally.PartsReleased);
+      Assert.AreEqual(0, driver.Refusals.Count);
+    }
+
+    [Test]
+    public void Use_HeldAtRackWhileCarrying_AimsAThrowAndAddsNoPart() {
+      using var driver = ShiftDriver.Create();
+      driver.StartShift();
+      driver.ReleaseAt(0, "Flange rack", 2);
+      var tote = driver.CarriedTote(0);
+
+      driver.Press(0, DriverButton.Use);
+      Assert.AreEqual(tote, driver.CarriedTote(0), "a tap shorter than the aim time throws nothing");
+
+      driver.SetButton(0, DriverButton.Use, true);
+      driver.Step(3);
+      Assert.IsTrue(driver.WorkerState(0).IsAiming);
+      driver.SetButton(0, DriverButton.Use, false);
+      driver.Step();
+
+      Assert.AreEqual(tote, driver.CarriedTote(0));
+      Assert.AreEqual(2, driver.ToteState(tote).PartCount);
+      Assert.AreEqual(2, driver.Tally.PartsReleased);
+      Assert.AreEqual(0, driver.Refusals.Count);
     }
 
     [Test]
@@ -119,6 +155,7 @@ namespace BottleneckShift.Simulation.Tests {
       driver.StartShift();
       driver.ReleaseAt(0, "Flange rack", 1);
       var tote = driver.CarriedTote(0);
+      driver.PlaceAt(0, new FPVector2(0, -FP._3), FPVector2.Down);
 
       driver.Press(0, DriverButton.Carry);
 

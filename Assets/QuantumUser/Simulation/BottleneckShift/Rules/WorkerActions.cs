@@ -3,18 +3,22 @@ namespace Quantum {
 
   public enum CarryAction {
     Nothing,
+    TakePart,
+    AddPart,
     PickUpTote,
     TakeToteOffMachine,
     SetToteOnMachine,
     Ship,
     SetDown,
     SwapTotes,
+    PutOnShelf,
+    TakeFromShelf,
+    SwapAtShelf,
     CancelThrow
   }
 
   public enum UseAction {
     Nothing,
-    AddPart,
     SetUp,
     StartRun,
     WorkParts,
@@ -62,6 +66,12 @@ namespace Quantum {
         return CarryPreview.Does(CarryAction.CancelThrow);
       }
       var target = worker->Target;
+      if (f.Unsafe.TryGetPointer<Rack>(target, out var rack)) {
+        return PreviewRelease(f, worker, rack->PartType);
+      }
+      if (f.Unsafe.TryGetPointer<Shelf>(target, out var shelf)) {
+        return PreviewShelf(worker, shelf);
+      }
       if (worker->Tote == EntityRef.None) {
         return PreviewPickUp(f, target);
       }
@@ -92,6 +102,22 @@ namespace Quantum {
       return CarryPreview.Nothing;
     }
 
+    static CarryPreview PreviewRelease(Frame f, Worker* worker, int partType) {
+      if (worker->Tote == EntityRef.None) {
+        return CarryPreview.Does(CarryAction.TakePart);
+      }
+      var refusal = ReleaseRefusal(f, f.Unsafe.GetPointer<Tote>(worker->Tote), partType);
+      return refusal.HasValue ? CarryPreview.Refused(refusal.Value) : CarryPreview.Does(CarryAction.AddPart);
+    }
+
+    static CarryPreview PreviewShelf(Worker* worker, Shelf* shelf) {
+      var handsFree = worker->Tote == EntityRef.None;
+      if (shelf->Tote == EntityRef.None) {
+        return handsFree ? CarryPreview.Nothing : CarryPreview.Does(CarryAction.PutOnShelf);
+      }
+      return CarryPreview.Does(handsFree ? CarryAction.TakeFromShelf : CarryAction.SwapAtShelf);
+    }
+
     public static UsePreview PreviewUse(Frame f, EntityRef workerEntity, bool pressed) {
       if (f.Global->Phase != ShiftPhase.Running || !f.Unsafe.TryGetPointer<Worker>(workerEntity, out var worker)) {
         return UsePreview.Nothing;
@@ -99,22 +125,10 @@ namespace Quantum {
       if (worker->IsAiming) {
         return UsePreview.Does(UseAction.Throw);
       }
-      var target = worker->Target;
-      if (f.Unsafe.TryGetPointer<Rack>(target, out var rack)) {
-        return pressed ? PreviewRelease(f, worker, rack->PartType) : UsePreview.Nothing;
-      }
-      if (f.Unsafe.TryGetPointer<Machine>(target, out var machine)) {
+      if (f.Unsafe.TryGetPointer<Machine>(worker->Target, out var machine)) {
         return PreviewMachine(f, workerEntity, machine, pressed);
       }
       return pressed && worker->Tote != EntityRef.None ? UsePreview.Does(UseAction.Throw) : UsePreview.Nothing;
-    }
-
-    static UsePreview PreviewRelease(Frame f, Worker* worker, int partType) {
-      if (worker->Tote == EntityRef.None) {
-        return UsePreview.Does(UseAction.AddPart);
-      }
-      var refusal = ReleaseRefusal(f, f.Unsafe.GetPointer<Tote>(worker->Tote), partType);
-      return refusal.HasValue ? UsePreview.Refused(refusal.Value) : UsePreview.Does(UseAction.AddPart);
     }
 
     static RefusalReason? ReleaseRefusal(Frame f, Tote* tote, int partType) {

@@ -37,6 +37,11 @@ namespace Quantum {
       Place(f, tote, TotePlace.OnMachine, machineEntity);
     }
 
+    public static void SetOnShelf(Frame f, EntityRef tote, EntityRef shelfEntity) {
+      f.Unsafe.GetPointer<Shelf>(shelfEntity)->Tote = tote;
+      Place(f, tote, TotePlace.OnShelf, shelfEntity);
+    }
+
     public static void Ship(Frame f, EntityRef toteEntity) {
       var tote = f.Unsafe.GetPointer<Tote>(toteEntity);
       var partType = tote->PartType;

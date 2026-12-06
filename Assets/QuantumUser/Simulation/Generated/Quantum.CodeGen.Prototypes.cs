@@ -209,6 +209,19 @@ namespace Quantum.Prototypes {
     }
   }
   [System.SerializableAttribute()]
+  [Quantum.Prototypes.Prototype(typeof(Quantum.Shelf))]
+  public unsafe class ShelfPrototype : ComponentPrototype<Quantum.Shelf> {
+    public MapEntityId Tote;
+    public override Boolean AddToEntity(FrameBase f, EntityRef entity, in PrototypeMaterializationContext context) {
+      Quantum.Shelf component = default;
+      Materialize((Frame)f, ref component, in context);
+      return f.Set(entity, component) == SetResult.ComponentAdded;
+    }
+    public void Materialize(Frame frame, ref Quantum.Shelf result, in PrototypeMaterializationContext context = default) {
+      PrototypeValidator.FindMapEntity(this.Tote, in context, out result.Tote);
+    }
+  }
+  [System.SerializableAttribute()]
   [Quantum.Prototypes.Prototype(typeof(Quantum.ShiftMoney))]
   public unsafe partial class ShiftMoneyPrototype : StructPrototype {
     public Int64 SalesCents;

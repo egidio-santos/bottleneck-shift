@@ -67,6 +67,10 @@ _Avoid_: Efficiency, uptime
 A purchase, offered once per Machine per Shift, that shortens that Machine's Process time, whether or not it is the Bottleneck. Its price counts against Net profit.
 _Avoid_: Power-up, Elevate (Elevate is the focusing step, an Upgrade is the purchase)
 
+**Shelf**:
+A Station that holds one Tote off the floor until a Worker takes it again. It has no rules and no cost of its own: a Tote on a Shelf is Inventory, pays Carrying cost while it sits there and is written off if it is still there when the Shift ends.
+_Avoid_: Buffer (a Buffer is the zone in front of the Bottleneck, and a Shelf can stand anywhere), rack (a rack is where raw Parts are Released), storage, bench
+
 **Buffer**:
 The marked floor zone in front of the Bottleneck where Totes wait for it. How full it is tells the team when to Release more.
 _Avoid_: Queue, staging area

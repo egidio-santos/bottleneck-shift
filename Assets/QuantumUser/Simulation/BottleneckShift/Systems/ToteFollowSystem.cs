@@ -15,6 +15,7 @@ namespace Quantum {
           filter.Transform->Position = f.Get<Transform2D>(holder).Position + worker->Facing * carryOffset;
           break;
         case TotePlace.OnMachine:
+        case TotePlace.OnShelf:
           filter.Transform->Position = f.Get<Transform2D>(holder).Position;
           break;
       }

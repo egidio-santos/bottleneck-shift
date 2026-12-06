@@ -1,14 +1,16 @@
 enum StationKind {
   Rack,
   Machine,
-  Dock
+  Dock,
+  Shelf
 }
 
 enum TotePlace {
   Floor,
   Carried,
   OnMachine,
-  Flying
+  Flying,
+  OnShelf
 }
 
 enum MachineActivity {
@@ -33,6 +35,10 @@ component Rack {
 }
 
 component Dock {
+}
+
+component Shelf {
+  entity_ref Tote;
 }
 
 component Machine {

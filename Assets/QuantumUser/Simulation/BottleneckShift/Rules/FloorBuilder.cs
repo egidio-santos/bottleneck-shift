@@ -76,6 +76,9 @@ namespace Quantum {
           case StationKind.Dock:
             f.Add(e, new Dock());
             break;
+          case StationKind.Shelf:
+            f.Add(e, new Shelf());
+            break;
           case StationKind.Machine:
             f.Add(e, new Machine {
               MachineIndex = machineIndex,

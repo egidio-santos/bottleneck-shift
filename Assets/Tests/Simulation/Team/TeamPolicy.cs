@@ -19,6 +19,7 @@ namespace BottleneckShift.Simulation.Tests {
     public float MaxOvenSecondsPerTote = float.MaxValue;
     public bool ThrowWhenClear;
     public bool WorkMachinesTogether;
+    public bool ParkOnShelves;
     public float ReleaseHandlingSeconds = 8f;
     public float HandlingBetweenMachinesSeconds = 4f;
     public float CarryToDockSeconds = 5f;
@@ -50,6 +51,15 @@ namespace BottleneckShift.Simulation.Tests {
       FullTotesOnly = true,
       WorkMachinesTogether = true,
     };
+
+    public static TeamPolicy EveryMachineBusyParkingOnShelves {
+      get {
+        var policy = EveryMachineBusy;
+        policy.Name = "every machine busy, parks on shelves";
+        policy.ParkOnShelves = true;
+        return policy;
+      }
+    }
 
     public static TeamPolicy OrdersAsTheyArrive => new TeamPolicy {
       Name = "orders as they arrive",

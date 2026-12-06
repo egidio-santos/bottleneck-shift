@@ -40,14 +40,14 @@ namespace BottleneckShift.Simulation.Tests {
     }
 
     [Test]
-    public void Rack_WithEmptyHands_UseAddsAPartAndCarryDoesNothing() {
+    public void Rack_WithEmptyHands_CarryTakesAPartAndUseDoesNothing() {
       using var driver = ShiftDriver.Create();
       driver.StartShift();
       driver.TeleportTo(0, "Flange rack");
 
-      AssertDoes(UseAction.AddPart, Use(driver));
+      AssertDoes(CarryAction.TakePart, Carry(driver));
+      AssertDoes(UseAction.Nothing, Use(driver));
       AssertDoes(UseAction.Nothing, Use(driver, pressed: false));
-      AssertDoes(CarryAction.Nothing, Carry(driver));
     }
 
     [Test]
@@ -56,10 +56,13 @@ namespace BottleneckShift.Simulation.Tests {
       driver.StartShift();
       driver.ReleaseAt(0, "Flange rack", 2);
       driver.WalkTo(0, "Bracket rack");
-      Assert.AreEqual(RefusalReason.OtherPartType, Use(driver).Refusal);
+      Assert.AreEqual(RefusalReason.OtherPartType, Carry(driver).Refusal);
+      AssertDoes(UseAction.Throw, Use(driver));
 
+      driver.WalkTo(0, "Flange rack");
+      AssertDoes(CarryAction.AddPart, Carry(driver));
       driver.ReleaseAt(0, "Flange rack", 4);
-      Assert.AreEqual(RefusalReason.ToteAtLimit, Use(driver).Refusal);
+      Assert.AreEqual(RefusalReason.ToteAtLimit, Carry(driver).Refusal);
     }
 
     [Test]
@@ -70,7 +73,27 @@ namespace BottleneckShift.Simulation.Tests {
       driver.CarryThroughRoute(0, "Saw");
       driver.WalkTo(0, "Flange rack");
 
-      Assert.AreEqual(RefusalReason.PartsNotRaw, Use(driver).Refusal);
+      Assert.AreEqual(RefusalReason.PartsNotRaw, Carry(driver).Refusal);
+    }
+
+    [Test]
+    public void Shelf_CarryPutsOnTakesOffAndSwaps_UseOnlyAimsAThrow() {
+      using var driver = ShiftDriver.Create();
+      driver.StartShift();
+      driver.TeleportTo(0, "Shelf 2");
+      AssertDoes(CarryAction.Nothing, Carry(driver));
+      AssertDoes(UseAction.Nothing, Use(driver));
+
+      driver.HandTote(0, 0, 2, 0);
+      AssertDoes(CarryAction.PutOnShelf, Carry(driver));
+      AssertDoes(UseAction.Throw, Use(driver));
+
+      driver.Press(0, DriverButton.Carry);
+      AssertDoes(CarryAction.TakeFromShelf, Carry(driver));
+      AssertDoes(UseAction.Nothing, Use(driver));
+
+      driver.HandTote(0, 1, 3, 2);
+      AssertDoes(CarryAction.SwapAtShelf, Carry(driver));
     }
 
     [Test]
@@ -187,13 +210,16 @@ namespace BottleneckShift.Simulation.Tests {
     }
 
     [Test]
-    public void CarriedTote_SetsDownOnOpenFloorAndIsRefusedAgainstARack() {
+    public void CarriedTote_AddsAPartAtItsRack_SetsDownOnOpenFloor_IsRefusedAgainstTheFloorEdge() {
       using var driver = ShiftDriver.Create();
       driver.StartShift();
       driver.ReleaseAt(0, "Flange rack", 1);
+      AssertDoes(CarryAction.AddPart, Carry(driver));
+
+      driver.PlaceAt(0, new FPVector2(0, -FP._3), FPVector2.Down);
       Assert.AreEqual(RefusalReason.NoRoomToSetDown, Carry(driver).Refusal);
 
-      driver.Face(0, FPVector2.Down);
+      driver.Face(0, FPVector2.Up);
       AssertDoes(CarryAction.SetDown, Carry(driver));
 
       driver.Press(0, DriverButton.Carry);
@@ -208,7 +234,7 @@ namespace BottleneckShift.Simulation.Tests {
       });
       driver.StartShift();
       var random = new Random(7);
-      var stations = new[] { "Flange rack", "Bracket rack", "Saw", "Mill", "Oven", "Shipping dock" };
+      var stations = new[] { "Flange rack", "Bracket rack", "Saw", "Mill", "Oven", "Shipping dock", "Shelf 1", "Shelf 2", "Shelf 3" };
       var carrySeen = new HashSet<string>();
       var useSeen = new HashSet<string>();
 
@@ -237,12 +263,12 @@ namespace BottleneckShift.Simulation.Tests {
         }
       }
 
-      foreach (var expected in new[] { "PickUpTote", "TakeToteOffMachine", "SetToteOnMachine", "SwapTotes", "Ship", "SetDown", "Nothing", "MachineInRun",
-                 "RunNotFinished", "PartsUnfinished", "NoRoomToSetDown" }) {
+      foreach (var expected in new[] { "TakePart", "AddPart", "PickUpTote", "TakeToteOffMachine", "SetToteOnMachine", "SwapTotes", "Ship", "SetDown", "PutOnShelf",
+                 "TakeFromShelf", "SwapAtShelf", "Nothing", "ToteAtLimit", "OtherPartType", "PartsNotRaw", "MachineInRun", "RunNotFinished", "PartsUnfinished",
+                 "NoRoomToSetDown" }) {
         Assert.IsTrue(carrySeen.Contains(expected), $"random play covered Carry outcome {expected}");
       }
-      foreach (var expected in new[] { "AddPart", "SetUp", "StartRun", "WorkParts", "Throw", "Nothing", "ToteAtLimit", "OtherPartType", "PartsNotRaw", "NotAtThisStep",
-                 "MachineInRun", "MachineBlocked", "NoToteOnMachine" }) {
+      foreach (var expected in new[] { "SetUp", "StartRun", "WorkParts", "Throw", "Nothing", "NotAtThisStep", "MachineInRun", "MachineBlocked", "NoToteOnMachine" }) {
         Assert.IsTrue(useSeen.Contains(expected), $"random play covered Use outcome {expected}");
       }
     }
@@ -323,7 +349,9 @@ namespace BottleneckShift.Simulation.Tests {
       var before = driver.WorkerState(player);
       var refusalsBefore = driver.RefusalsBy.Count;
       var machineToteBefore = driver.Frame.TryGet<Machine>(before.Target, out var m) ? m.Tote : EntityRef.None;
+      var shelfToteBefore = driver.Frame.TryGet<Shelf>(before.Target, out var s) ? s.Tote : EntityRef.None;
       var shippedBefore = driver.Tally.PartsShipped;
+      var releasedBefore = driver.Tally.PartsReleased;
       var carriedCount = before.Tote != EntityRef.None ? driver.ToteState(before.Tote).PartCount : 0;
 
       driver.SetButton(player, DriverButton.Carry, true);
@@ -344,6 +372,30 @@ namespace BottleneckShift.Simulation.Tests {
       switch (preview.Action) {
         case CarryAction.Nothing:
           Assert.AreEqual(before.Tote, after.Tote, what);
+          Assert.AreEqual(releasedBefore, driver.Tally.PartsReleased, what);
+          break;
+        case CarryAction.TakePart:
+          Assert.AreNotEqual(EntityRef.None, after.Tote, what);
+          Assert.AreEqual(1, driver.ToteState(after.Tote).PartCount, what);
+          Assert.AreEqual(releasedBefore + 1, driver.Tally.PartsReleased, what);
+          break;
+        case CarryAction.AddPart:
+          Assert.AreEqual(before.Tote, after.Tote, what);
+          Assert.AreEqual(carriedCount + 1, driver.ToteState(after.Tote).PartCount, what);
+          Assert.AreEqual(releasedBefore + 1, driver.Tally.PartsReleased, what);
+          break;
+        case CarryAction.PutOnShelf:
+          Assert.AreEqual(EntityRef.None, after.Tote, what);
+          Assert.AreEqual(before.Tote, driver.Frame.Get<Shelf>(before.Target).Tote, what);
+          Assert.AreEqual(TotePlace.OnShelf, driver.ToteState(before.Tote).Place, what);
+          break;
+        case CarryAction.TakeFromShelf:
+          Assert.AreEqual(shelfToteBefore, after.Tote, what);
+          Assert.AreEqual(EntityRef.None, driver.Frame.Get<Shelf>(before.Target).Tote, what);
+          break;
+        case CarryAction.SwapAtShelf:
+          Assert.AreEqual(shelfToteBefore, after.Tote, what);
+          Assert.AreEqual(before.Tote, driver.Frame.Get<Shelf>(before.Target).Tote, what);
           break;
         case CarryAction.PickUpTote:
           Assert.AreEqual(before.Target, after.Tote, what);
@@ -404,10 +456,6 @@ namespace BottleneckShift.Simulation.Tests {
             Assert.AreEqual(machineBefore.InRun, idle.InRun, what);
             Assert.AreEqual(machineBefore.SetupProgressTicks, idle.SetupProgressTicks, what);
           }
-          break;
-        case UseAction.AddPart:
-          Assert.AreEqual(releasedBefore + 1, driver.Tally.PartsReleased, what);
-          Assert.AreEqual(partsBefore + 1, driver.ToteState(after.Tote).PartCount, what);
           break;
         case UseAction.SetUp:
           var setUp = driver.Frame.Get<Machine>(before.Target);

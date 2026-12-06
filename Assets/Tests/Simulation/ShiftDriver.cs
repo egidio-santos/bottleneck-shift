@@ -343,9 +343,11 @@ namespace BottleneckShift.Simulation.Tests {
     public void ReleaseAt(int player, string rackName, int parts) {
       WalkTo(player, rackName);
       for (int i = 0; i < parts; i++) {
-        Press(player, DriverButton.Use);
+        Press(player, DriverButton.Carry);
       }
     }
+
+    public Shelf ShelfState(string name) => Frame.Get<Shelf>(Station(name));
 
     public void PutOnMachine(int player, string machineName) {
       WalkTo(player, machineName);

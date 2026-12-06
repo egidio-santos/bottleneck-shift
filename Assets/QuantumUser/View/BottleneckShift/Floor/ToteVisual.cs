@@ -149,7 +149,7 @@ namespace BottleneckShift.View {
         change.PartsAdded = Mathf.Max(0, tote.PartCount - _partCount);
         change.PickedUp = tote.Place == TotePlace.Carried && _place != TotePlace.Carried && _place != TotePlace.Flying;
         change.SetDown = tote.Place == TotePlace.Floor && _place != TotePlace.Floor;
-        change.Loaded = tote.Place == TotePlace.OnMachine && _place != TotePlace.OnMachine && _place != TotePlace.Flying;
+        change.Loaded = IsOnStation(tote.Place) && !IsOnStation(_place) && _place != TotePlace.Flying;
         change.StepDone = tote.RouteStepsDone > _steps;
       }
       _partCount = tote.PartCount;
@@ -157,6 +157,8 @@ namespace BottleneckShift.View {
       _steps = tote.RouteStepsDone;
       return change;
     }
+
+    static bool IsOnStation(TotePlace place) => place == TotePlace.OnMachine || place == TotePlace.OnShelf;
 
     void ShowPieces(int count, int steps, int partsDoneInRun) {
       count = Mathf.Min(count, _pieces.Length);
