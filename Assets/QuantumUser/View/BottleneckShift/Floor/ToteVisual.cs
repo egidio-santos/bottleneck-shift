@@ -122,6 +122,17 @@ namespace BottleneckShift.View {
       }
     }
 
+    public Rect LabelArea {
+      get {
+        var rect = _label.rectTransform;
+        var scale = rect.lossyScale.y;
+        var width = _label.preferredWidth * scale;
+        return new Rect(rect.position.x - width / 2f, rect.position.y + rect.rect.yMin * scale, width, _label.preferredHeight * scale);
+      }
+    }
+
+    public void LiftLabel(float pixels) => _label.rectTransform.position += Vector3.up * pixels;
+
     public void Kick(float strength) => _punch.Kick(strength);
 
     public void ShowPartIcon(bool visible) {

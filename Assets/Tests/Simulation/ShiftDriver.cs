@@ -156,6 +156,11 @@ namespace BottleneckShift.Simulation.Tests {
       Step();
     }
 
+    public void Send(int player, DeterministicCommand command) {
+      Emulator.AddCommand(player, command);
+      Step();
+    }
+
     public void StartShift(int player = 0) {
       Press(player, DriverButton.Start);
       Assert.AreEqual(ShiftPhase.Running, Phase, "the Shift started");

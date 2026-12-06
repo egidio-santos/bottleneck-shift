@@ -16,22 +16,21 @@ namespace BottleneckShift.View {
 
     public Seat this[int slot] => _bySlot[slot];
 
+    public bool Blocked { get; set; }
+
     public void Update(QuantumGame game, ShiftPhase phase) {
       if (phase != _phase) {
         _phase = phase;
         _startLockedUntil = Time.unscaledTime + StartLockSeconds;
       }
-      CollectCandidates();
-      foreach (var (kind, device) in _candidates) {
-        if (!IsSeated(kind, device) && SeatControls.AnyButtonPressedThisFrame(kind, device)) {
-          Claim(game, phase, kind, device);
-        }
+      if (!Blocked) {
+        ClaimFreeSeats(game, phase);
       }
       foreach (var seat in _bySlot) {
         if (seat == null || seat.IsDeviceLost) {
           continue;
         }
-        if (IsStartLocked && SeatControls.IsHeld(seat, SeatAction.Start)) {
+        if (Blocked || SeatControls.IsAltHeld(seat.Device) || (IsStartLocked && SeatControls.IsHeld(seat, SeatAction.Start))) {
           seat.ButtonsArmed = false;
         } else if (!seat.ButtonsArmed && !SeatControls.AnyButtonHeld(seat)) {
           seat.ButtonsArmed = true;
@@ -39,9 +38,31 @@ namespace BottleneckShift.View {
       }
     }
 
+    void ClaimFreeSeats(QuantumGame game, ShiftPhase phase) {
+      CollectCandidates();
+      foreach (var (kind, device) in _candidates) {
+        if (!IsSeated(kind, device) && SeatControls.AnyButtonPressedThisFrame(kind, device)) {
+          Claim(game, phase, kind, device);
+        }
+      }
+    }
+
     bool IsStartLocked => Time.unscaledTime < _startLockedUntil;
 
+    public bool TrySendCommand(QuantumGame game, DeterministicCommand command) {
+      for (int slot = 0; slot < MaxSeats; slot++) {
+        if (_bySlot[slot] != null && TryGetPlayer(game, slot, out _)) {
+          game.AddCommand(slot, command);
+          return true;
+        }
+      }
+      return false;
+    }
+
     public bool AnyCarryOrUsePressed() {
+      if (Blocked) {
+        return false;
+      }
       foreach (var seat in _bySlot) {
         if (seat != null && !seat.IsDeviceLost && (SeatControls.WasPressed(seat, SeatAction.Carry) || SeatControls.WasPressed(seat, SeatAction.Use))) {
           return true;
@@ -52,7 +73,7 @@ namespace BottleneckShift.View {
 
     public void PollInput(CallbackPollInput callback) {
       var seat = callback.PlayerSlot < MaxSeats ? _bySlot[callback.PlayerSlot] : null;
-      var input = seat == null ? default : SeatControls.Read(seat);
+      var input = seat == null || Blocked ? default : SeatControls.Read(seat);
       if (IsStartLocked) {
         input.Start = false;
       }

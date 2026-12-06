@@ -50,6 +50,7 @@ namespace BottleneckShift.View {
       ActionRow(ui, ref y, "lobby.controls.throw", "lobby.pad.use", SeatAction.Use);
       ActionRow(ui, ref y, "lobby.controls.dash", "lobby.pad.dash", SeatAction.Dash);
       ActionRow(ui, ref y, "lobby.controls.start", "lobby.pad.start", SeatAction.Start);
+      ControlsRow(ui, ref y, text["lobby.controls.menu"], text["lobby.pad.menu"], text["lobby.keys.menu"], text["lobby.keys.menu"], Look.Text);
       y -= 18f;
       ViewRow(ui, ref y);
       y -= 8f;

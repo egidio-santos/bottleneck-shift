@@ -20,10 +20,17 @@ namespace BottleneckShift.View {
     FloorView _floor;
     Hud _hud;
     ViewModeSwitch _viewMode;
+    ScreenModeSwitch _screenMode;
+    ShiftPause _pause;
+    MenuControls _menuControls;
+    GameMenu _menu;
 
     public Sounds Sounds => _sounds;
     public FloorView Floor => _floor;
     public ViewMode ViewMode => _viewMode.Mode;
+    public GameMenu Menu => _menu;
+    public bool Paused => _pause.Paused;
+    public bool Fullscreen => _screenMode.Fullscreen;
 
     public float MasterVolume {
       get => _masterVolume;
@@ -46,6 +53,10 @@ namespace BottleneckShift.View {
       _floor = new FloorView(transform, _ui, _text, _sounds);
       _hud = new Hud(_ui, _text, _sounds);
       _viewMode = new ViewModeSwitch();
+      _screenMode = new ScreenModeSwitch();
+      _pause = new ShiftPause();
+      _menuControls = new MenuControls();
+      _menu = new GameMenu(_ui, _text);
 
       QuantumCallback.Subscribe(this, (CallbackPollInput c) => _seats.PollInput(c));
       QuantumCallback.Subscribe(this, (CallbackLocalPlayerAddFailed c) => _seats.OnAddFailed(c.PlayerSlot, c.Message));
@@ -59,29 +70,84 @@ namespace BottleneckShift.View {
       QuantumEvent.Subscribe(this, (EventToteBroken e) => _floor.ShowBroken(e));
     }
 
+    void OnApplicationQuit() {
+      _sounds?.StopAll();
+      _pause?.Set(false);
+      QuantumRunner.ShutdownAll();
+    }
+
     void OnDestroy() {
+      _pause?.Set(false);
       _ui?.Destroy();
       _soundBank?.Destroy();
     }
 
     void Update() {
+      var game = QuantumRunner.DefaultGame;
+      var f = game?.Frames.Predicted;
+      var phase = f == null ? ShiftPhase.Lobby : ShiftGlobals.Read(f).Phase;
+      UpdateShortcuts();
+      UpdateMenu(game, phase);
+      _sounds.MasterVolume = _masterVolume;
+      _sounds.Muted = _muted;
+      if (f != null) {
+        _seats.Update(game, phase);
+      }
+    }
+
+    void UpdateShortcuts() {
       var keyboard = Keyboard.current;
       if (keyboard != null && _muteKey != Key.None && keyboard[_muteKey].wasPressedThisFrame) {
         _muted = !_muted;
-        _hud?.ShowNotice(_text[_muted ? "hud.soundOff" : "hud.soundOn"]);
+        _hud.ShowNotice(_text[_muted ? "hud.soundOff" : "hud.soundOn"]);
       }
       if (_viewMode.Update()) {
         _hud.ShowNotice(_text[_viewMode.Clean ? "view.Clean" : "view.Debug"]);
       }
-      _sounds.MasterVolume = _masterVolume;
-      _sounds.Muted = _muted;
-
-      var game = QuantumRunner.DefaultGame;
-      var f = game?.Frames.Predicted;
-      if (f == null) {
-        return;
+      if (_screenMode.Update()) {
+        _hud.ShowNotice(_text[_screenMode.Fullscreen ? "screen.fullscreen" : "screen.window"]);
       }
-      _seats.Update(game, ShiftGlobals.Read(f).Phase);
+    }
+
+    void UpdateMenu(QuantumGame game, ShiftPhase phase) {
+      var steer = _menuControls.Read(_seats, phase);
+      var chosen = _menu.Update(phase, steer, new MenuSettings(_screenMode.Fullscreen, _viewMode.Mode, !_muted));
+      if (chosen.HasValue) {
+        Do(chosen.Value, game);
+      }
+      _seats.Blocked = _menu.IsOpen;
+      _pause.Set(_menu.IsOpen && phase == ShiftPhase.Running);
+    }
+
+    void Do(MenuEntry entry, QuantumGame game) {
+      switch (entry) {
+        case MenuEntry.RestartShift:
+          _seats.TrySendCommand(game, new CommandRestartShift());
+          break;
+        case MenuEntry.BackToLobby:
+          _seats.TrySendCommand(game, new CommandBackToLobby());
+          break;
+        case MenuEntry.ScreenMode:
+          _screenMode.Toggle();
+          break;
+        case MenuEntry.ViewMode:
+          _viewMode.Toggle();
+          break;
+        case MenuEntry.Sound:
+          _muted = !_muted;
+          break;
+        case MenuEntry.Quit:
+          QuitGame();
+          break;
+      }
+    }
+
+    static void QuitGame() {
+#if UNITY_EDITOR
+      UnityEditor.EditorApplication.ExitPlaymode();
+#else
+      Application.Quit();
+#endif
     }
 
     void LateUpdate() {

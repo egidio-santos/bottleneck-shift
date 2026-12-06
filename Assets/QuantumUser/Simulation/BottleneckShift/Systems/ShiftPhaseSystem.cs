@@ -1,10 +1,23 @@
 namespace Quantum {
+  using Photon.Deterministic;
+
   public unsafe class ShiftPhaseSystem : SystemMainThread, ISignalOnPlayerAdded, ISignalOnPlayerRemoved {
     public override void OnInit(Frame f) {
       FloorBuilder.BuildLobby(f);
     }
 
     public override void Update(Frame f) {
+      if (f.Global->Phase != ShiftPhase.Lobby) {
+        if (AnyJoinedPlayerSent<CommandRestartShift>(f)) {
+          FloorBuilder.BuildLobby(f);
+          StartShift(f);
+          return;
+        }
+        if (AnyJoinedPlayerSent<CommandBackToLobby>(f)) {
+          ReturnToLobby(f);
+          return;
+        }
+      }
       switch (f.Global->Phase) {
         case ShiftPhase.Lobby:
           if (AnyJoinedPlayerPressedStart(f) && WorkerRoster.Count(f) > 0) {
@@ -13,8 +26,7 @@ namespace Quantum {
           break;
         case ShiftPhase.Ended:
           if (AnyJoinedPlayerPressedStart(f)) {
-            FloorBuilder.BuildLobby(f);
-            f.Events.ShiftPhaseChanged(ShiftPhase.Lobby);
+            ReturnToLobby(f);
           }
           break;
       }
@@ -46,6 +58,25 @@ namespace Quantum {
       WorkerCountScaling.Apply(f, workers);
       f.Global->Phase = ShiftPhase.Running;
       f.Events.ShiftPhaseChanged(ShiftPhase.Running);
+    }
+
+    static void ReturnToLobby(Frame f) {
+      FloorBuilder.BuildLobby(f);
+      f.Events.ShiftPhaseChanged(ShiftPhase.Lobby);
+    }
+
+    static bool AnyJoinedPlayerSent<T>(Frame f) where T : DeterministicCommand {
+      for (int p = 0; p < f.PlayerCount; p++) {
+        if (!WorkerRoster.IsJoined(f, p)) {
+          continue;
+        }
+        for (int i = 0; i < f.GetPlayerCommandCount(p); i++) {
+          if (f.GetPlayerCommand(p, i) is T) {
+            return true;
+          }
+        }
+      }
+      return false;
     }
 
     static bool AnyJoinedPlayerPressedStart(Frame f) {

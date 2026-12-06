@@ -31,7 +31,7 @@ namespace BottleneckShift.View {
       var scaler = canvasObject.GetComponent<CanvasScaler>();
       scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
       scaler.referenceResolution = new Vector2(ReferenceWidth, ReferenceHeight);
-      scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Shrink;
+      scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
       _canvas = (RectTransform)canvasObject.transform;
       var worldLabels = Stretch(Rect(_canvas, "World labels"));
       StationLabels = Stretch(Rect(worldLabels, "Station labels"));

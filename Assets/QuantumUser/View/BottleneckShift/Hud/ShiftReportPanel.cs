@@ -30,6 +30,9 @@ namespace BottleneckShift.View {
       var footer = ui.Text(_root, "Footer", 54, TextAnchor.MiddleCenter, Look.Good, bold: true);
       UiKit.Place(footer.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(1200f, 70f));
       footer.text = text["report.again"];
+      var menu = ui.Text(_root, "Menu", Look.BodyTextSize, TextAnchor.MiddleRight, Look.TextDim);
+      UiKit.Place(menu.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-HudLayout.SafeX, 34f), new Vector2(600f, 50f));
+      menu.text = text["report.menu"];
       _fade = _root.gameObject.AddComponent<CanvasGroup>();
       _fade.interactable = false;
       _fade.blocksRaycasts = false;

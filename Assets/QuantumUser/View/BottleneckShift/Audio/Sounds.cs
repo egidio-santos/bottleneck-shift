@@ -106,6 +106,12 @@ namespace BottleneckShift.View {
       }
     }
 
+    public void StopAll() {
+      foreach (var source in _root.GetComponentsInChildren<AudioSource>(true)) {
+        source.Stop();
+      }
+    }
+
     public void ResetCounts() {
       System.Array.Clear(Plays, 0, Plays.Length);
       Skipped = 0;

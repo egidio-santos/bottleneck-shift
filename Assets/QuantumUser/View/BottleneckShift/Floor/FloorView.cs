@@ -13,6 +13,7 @@ namespace BottleneckShift.View {
     const float MarkerLift = 0.03f;
     const float AimDotAvoidPixels = 14f;
     const float AimMarkerAvoidPixels = 50f;
+    const float ShelfLabelPixels = 44f;
     const float ShippedBelowDockPixels = 70f;
     const float ShippedDropPixels = 20f;
     const float DockMessageLiftPixels = 90f;
@@ -49,6 +50,8 @@ namespace BottleneckShift.View {
     readonly float[] _panelX = new float[8];
     readonly Seat[] _seatOfPlayer = new Seat[LocalPlayerSeats.MaxSeats];
     readonly List<WorkerParts> _cardOrder = new List<WorkerParts>();
+    readonly List<ToteVisual> _shelfLabels = new List<ToteVisual>();
+    static readonly IComparer<ToteVisual> ByLabelX = Comparer<ToteVisual>.Create((a, b) => a.LabelArea.x.CompareTo(b.LabelArea.x));
     static readonly IComparer<StationVisual> LeftToRight = Comparer<StationVisual>.Create((a, b) => a.Center.x.CompareTo(b.Center.x));
     static readonly IComparer<WorkerParts> ByPlayer =
       Comparer<WorkerParts>.Create((a, b) => Look.PlayerIndex(a.Player).CompareTo(Look.PlayerIndex(b.Player)));
@@ -224,7 +227,8 @@ namespace BottleneckShift.View {
         }
         var flat = InterpolatedPosition(f, previous, alpha, pair.Entity);
         var holderFound = f.TryGet<Worker>(tote.Holder, out var holder);
-        var height = tote.Place switch {
+        var height = tote.Place != TotePlace.Flying && previous != null && previous.TryGet<Tote>(pair.Entity, out var before) &&
+          before.Place == TotePlace.Flying ? FlightHeight(f, before, flat) : tote.Place switch {
           TotePlace.Carried => holderFound && holder.IsAiming ? Look.CarryHeight + AimLift : Look.CarryHeight,
           TotePlace.OnMachine => Look.MachineHeight,
           TotePlace.OnShelf => Look.ShelfHeight,
@@ -241,8 +245,29 @@ namespace BottleneckShift.View {
         var change = visual.Update(tote, new Vector3(flat.x, height, flat.y), yaw, partsDone, restsOnFloorOrShelf && !clean,
           tote.Place == TotePlace.Flying ? SurfaceHeightAt(flat) : 0f, camera, _ui, running, deltaTime);
         CueTote(f, shift, tote, holderFound ? holder : default, holderFound, change, flat);
+        if (tote.Place == TotePlace.OnShelf && !clean) {
+          _shelfLabels.Add(visual);
+        }
       }
       RemoveStale(_totes, v => v.Destroy());
+      StaggerShelfLabels();
+    }
+
+    void StaggerShelfLabels() {
+      _shelfLabels.Sort(ByLabelX);
+      for (int i = 1; i < _shelfLabels.Count; i++) {
+        var area = _shelfLabels[i].LabelArea;
+        for (int j = 0; j < i; j++) {
+          var other = _shelfLabels[j].LabelArea;
+          if (area.Overlaps(other)) {
+            var lift = other.yMax - area.yMin;
+            _shelfLabels[i].LiftLabel(lift);
+            area.y += lift;
+            j = -1;
+          }
+        }
+      }
+      _shelfLabels.Clear();
     }
 
     void CueTote(Frame f, ShiftConfig shift, Tote tote, Worker holder, bool holderFound, ToteChange change, Vector2 at) {
@@ -366,6 +391,12 @@ namespace BottleneckShift.View {
       _cardOrder.Sort(ByPlayer);
       _prompts.BeginLayout();
       var canvasSize = new Vector2(_ui.ReferenceScreenWidth, _ui.ReferenceScreenHeight);
+      foreach (var station in _stations.Values) {
+        if (station.Kind == StationKind.Shelf) {
+          var area = ShelfArea(camera, station);
+          _prompts.Avoid(area, area);
+        }
+      }
       foreach (var parts in _cardOrder) {
         if (parts.Aim.Visible) {
           AvoidAim(camera, parts.Aim);
@@ -396,6 +427,18 @@ namespace BottleneckShift.View {
         var pointer = ScreenPoint(camera, aim.Pointer, Vector2.one * AimMarkerAvoidPixels);
         _prompts.Avoid(pointer, Grow(outline, pointer));
       }
+    }
+
+    Rect ShelfArea(Camera camera, StationVisual shelf) {
+      var top = shelf.Height + Look.ToteHeight;
+      var area = default(Rect);
+      for (int i = 0; i < 8; i++) {
+        var corner = new Vector3(shelf.Center.x + ((i & 1) == 0 ? -shelf.HalfSize.x : shelf.HalfSize.x), (i & 4) == 0 ? 0f : top,
+          shelf.Center.y + ((i & 2) == 0 ? -shelf.HalfSize.y : shelf.HalfSize.y));
+        var point = ScreenPoint(camera, corner, Vector2.zero);
+        area = i == 0 ? point : Grow(area, point);
+      }
+      return Rect.MinMaxRect(area.xMin, area.yMin - ShelfLabelPixels, area.xMax, area.yMax + ShelfLabelPixels);
     }
 
     Rect ScreenPoint(Camera camera, Vector3 world, Vector2 halfSize) {

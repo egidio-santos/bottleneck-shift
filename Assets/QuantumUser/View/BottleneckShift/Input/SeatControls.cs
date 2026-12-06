@@ -43,7 +43,7 @@ namespace BottleneckShift.View {
         return input;
       }
       input.Move = Move(seat.Kind, seat.Device).ToFPVector2();
-      if (seat.ButtonsArmed) {
+      if (seat.ButtonsArmed && !IsAltHeld(seat.Device)) {
         input.Carry = IsHeld(seat.Kind, seat.Device, SeatAction.Carry);
         input.Use = IsHeld(seat.Kind, seat.Device, SeatAction.Use);
         input.Dash = IsHeld(seat.Kind, seat.Device, SeatAction.Dash);
@@ -58,7 +58,7 @@ namespace BottleneckShift.View {
                pad.buttonNorth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame ||
                pad.leftShoulder.wasPressedThisFrame || pad.rightShoulder.wasPressedThisFrame;
       }
-      if (device is Keyboard keyboard) {
+      if (device is Keyboard keyboard && !IsAltHeld(keyboard)) {
         var keys = KeysOf(kind);
         return keyboard[keys.Up].wasPressedThisFrame || keyboard[keys.Left].wasPressedThisFrame ||
                keyboard[keys.Down].wasPressedThisFrame || keyboard[keys.Right].wasPressedThisFrame ||
@@ -74,8 +74,10 @@ namespace BottleneckShift.View {
 
     public static bool IsHeld(Seat seat, SeatAction action) => IsHeld(seat.Kind, seat.Device, action);
 
-    public static bool WasPressed(Seat seat, SeatAction action) {
-      if (seat.Device is Gamepad pad) {
+    public static bool WasPressed(Seat seat, SeatAction action) => WasPressed(seat.Kind, seat.Device, action);
+
+    public static bool WasPressed(SeatKind kind, InputDevice device, SeatAction action) {
+      if (device is Gamepad pad) {
         return action switch {
           SeatAction.Carry => pad.buttonSouth.wasPressedThisFrame,
           SeatAction.Use => pad.buttonWest.wasPressedThisFrame,
@@ -83,11 +85,13 @@ namespace BottleneckShift.View {
           _ => pad.startButton.wasPressedThisFrame,
         };
       }
-      if (seat.Device is Keyboard keyboard) {
-        return keyboard[KeysOf(seat.Kind)[action]].wasPressedThisFrame;
+      if (device is Keyboard keyboard && !IsAltHeld(keyboard)) {
+        return keyboard[KeysOf(kind)[action]].wasPressedThisFrame;
       }
       return false;
     }
+
+    public static bool IsAltHeld(InputDevice device) => device is Keyboard keyboard && (keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed);
 
     public static string KeyName(SeatKind kind, SeatAction action, ScreenText text) {
       var key = KeysOf(kind)[action];
@@ -117,7 +121,7 @@ namespace BottleneckShift.View {
       return false;
     }
 
-    static Vector2 Move(SeatKind kind, InputDevice device) {
+    public static Vector2 Move(SeatKind kind, InputDevice device) {
       if (device is Gamepad pad) {
         return Vector2.ClampMagnitude(pad.leftStick.ReadValue() + pad.dpad.ReadValue(), 1f);
       }

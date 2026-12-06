@@ -22,10 +22,14 @@ namespace BottleneckShift.View {
       if (!PressedThisFrame()) {
         return false;
       }
+      Toggle();
+      return true;
+    }
+
+    public void Toggle() {
       Mode = Clean ? ViewMode.Debug : ViewMode.Clean;
       PlayerPrefs.SetInt(PreferenceKey, (int)Mode);
       PlayerPrefs.Save();
-      return true;
     }
 
     static bool PressedThisFrame() {
