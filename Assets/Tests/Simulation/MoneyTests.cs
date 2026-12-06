@@ -17,7 +17,7 @@ namespace BottleneckShift.Simulation.Tests {
       driver.Step(10 * Tps);
 
       Assert.AreEqual(3 * 10 * Tps, driver.Money.InventoryPartTicks - partTicksBefore);
-      Assert.AreEqual(driver.Money.InventoryPartTicks * 300 / TicksPerMinute, driver.Money.CarryingCostCents);
+      Assert.AreEqual(driver.Money.InventoryPartTicks * driver.Shift.CarryingCostCentsPerPartMinute / TicksPerMinute, driver.Money.CarryingCostCents);
     }
 
     [Test]
@@ -31,7 +31,7 @@ namespace BottleneckShift.Simulation.Tests {
 
       var partTicks = (long)driver.Frame.Global->ShiftLengthTicks - releasedAt + 2;
       Assert.AreEqual(partTicks, driver.Money.InventoryPartTicks);
-      Assert.AreEqual(partTicks * 300 / TicksPerMinute, driver.Money.CarryingCostCents);
+      Assert.AreEqual(partTicks * driver.Shift.CarryingCostCentsPerPartMinute / TicksPerMinute, driver.Money.CarryingCostCents);
     }
 
     [Test]
@@ -74,7 +74,7 @@ namespace BottleneckShift.Simulation.Tests {
       driver.RunToEnd();
 
       var money = driver.Money;
-      Assert.AreEqual(4 * 1000 + 2 * 1500, money.WriteOffCents);
+      Assert.AreEqual(4 * driver.RawCost(0) + 2 * driver.RawCost(1), money.WriteOffCents);
       Assert.AreEqual(0, money.ThroughputCents);
       Assert.AreEqual(-(money.OperatingExpenseCents + money.WriteOffCents), money.NetProfitCents);
       Assert.AreEqual(6, driver.Tally.PartsInTotes, "left on the floor");

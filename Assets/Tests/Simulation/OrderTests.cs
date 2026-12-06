@@ -78,8 +78,8 @@ namespace BottleneckShift.Simulation.Tests {
       Assert.AreEqual(0, driver.OrderState(1).Filled);
       Assert.AreEqual(1, driver.OrdersPaid.Count);
       Assert.AreEqual(12000, driver.Money.SalesCents);
-      Assert.AreEqual(2000, driver.Money.RawMaterialSoldCents);
-      Assert.AreEqual(10000, driver.Money.ThroughputCents);
+      Assert.AreEqual(2 * driver.RawCost(0), driver.Money.RawMaterialSoldCents);
+      Assert.AreEqual(12000 - 2 * driver.RawCost(0), driver.Money.ThroughputCents);
       Assert.AreEqual(2, driver.Tally.PartsShipped);
       Assert.AreEqual(2, driver.Tally.PartsSold);
       Assert.AreEqual(0, driver.Tally.PartsInInventory);

@@ -84,7 +84,7 @@ namespace BottleneckShift.Simulation.Tests {
       Assert.AreEqual(1, driver.Broken.Count);
       Assert.AreEqual(driver.Station("Saw"), driver.Broken[0].Struck);
       Assert.AreEqual(first, driver.MachineState("Saw").Tote, "the Tote already on the Saw stays");
-      Assert.AreEqual(2 * 1500, driver.Money.BreakageCents);
+      Assert.AreEqual(2 * driver.RawCost(Bracket), driver.Money.BreakageCents);
     }
 
     [Test]
@@ -320,9 +320,9 @@ namespace BottleneckShift.Simulation.Tests {
       driver.RunToEnd();
 
       var money = driver.Money;
-      Assert.AreEqual(3 * 1500, money.BreakageCents);
-      Assert.AreEqual(3 * 1500, driver.Broken[0].LostCents);
-      Assert.AreEqual(2 * 1000, money.WriteOffCents, "only the Tote left on the floor is written off");
+      Assert.AreEqual(3 * driver.RawCost(Bracket), money.BreakageCents);
+      Assert.AreEqual(3 * driver.RawCost(Bracket), driver.Broken[0].LostCents);
+      Assert.AreEqual(2 * driver.RawCost(Flange), money.WriteOffCents, "only the Tote left on the floor is written off");
       Assert.AreEqual(3, driver.Tally.PartsBroken);
       Assert.AreEqual(1, driver.Tally.TotesBroken);
       Assert.AreEqual(money.ThroughputCents - money.WageCents - money.PowerCents - money.CarryingCostCents - money.WriteOffCents - money.BreakageCents,

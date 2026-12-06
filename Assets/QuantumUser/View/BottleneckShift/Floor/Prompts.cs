@@ -1,5 +1,6 @@
 namespace BottleneckShift.View {
   using System;
+  using System.Collections.Generic;
   using Quantum;
   using UnityEngine;
 
@@ -11,6 +12,7 @@ namespace BottleneckShift.View {
     const float SmoothingPerSecond = 16f;
     const float SnapDistance = 220f;
     const float HorizontalMoveCost = 1.5f;
+    const float OverlapCost = 100f;
 
     readonly string[] _carry;
     readonly string[] _use;
@@ -18,10 +20,11 @@ namespace BottleneckShift.View {
     readonly ButtonFace[,] _faces;
     const string NothingName = "Nothing";
 
-    readonly Rect[] _placed = new Rect[LocalPlayerSeats.MaxSeats];
-    int _placedCount;
+    readonly List<Rect> _anchors = new List<Rect>();
+    readonly List<Rect> _blocked = new List<Rect>();
 
     public string HoldWord { get; }
+    public PromptLine DashLine { get; }
 
     public Prompts(ScreenText text) {
       HoldWord = text["prompt.hold"];
@@ -29,11 +32,13 @@ namespace BottleneckShift.View {
       _use = Words<UseAction>(text, "prompt.use.");
       _refusals = Words<RefusalReason>(text, "refusal.");
       var kinds = Enum.GetValues(typeof(SeatKind)).Length;
-      _faces = new ButtonFace[kinds, 2];
+      _faces = new ButtonFace[kinds, 3];
+      DashLine = PromptLine.Action(SeatAction.Dash, text["prompt.dash"]);
       for (int k = 0; k < kinds; k++) {
         var kind = (SeatKind)k;
         _faces[k, 0] = Face(text, kind, SeatAction.Carry);
         _faces[k, 1] = Face(text, kind, SeatAction.Use);
+        _faces[k, 2] = Face(text, kind, SeatAction.Dash);
       }
     }
 
@@ -50,8 +55,11 @@ namespace BottleneckShift.View {
 
     static ButtonFace Face(ScreenText text, SeatKind kind, SeatAction action) {
       if (kind == SeatKind.Gamepad) {
-        var letter = text[action == SeatAction.Carry ? "lobby.pad.carry" : "lobby.pad.use"];
-        return new ButtonFace(letter, true, action == SeatAction.Carry ? Look.PadCarry : Look.PadUse);
+        return action switch {
+          SeatAction.Carry => new ButtonFace(text["lobby.pad.carry"], true, Look.PadCarry),
+          SeatAction.Dash => new ButtonFace(text["prompt.pad.dash"], true, Look.PadDash),
+          _ => new ButtonFace(text["lobby.pad.use"], true, Look.PadUse),
+        };
       }
       return new ButtonFace(SeatControls.KeyName(kind, action, text), false, Look.KeyCap);
     }
@@ -59,6 +67,8 @@ namespace BottleneckShift.View {
     public ButtonFace CarryFace(SeatKind kind) => _faces[(int)kind, 0];
 
     public ButtonFace UseFace(SeatKind kind) => _faces[(int)kind, 1];
+
+    public ButtonFace DashFace(SeatKind kind) => _faces[(int)kind, 2];
 
     public int Build(CarryPreview carry, UsePreview use, string workVerb, out PromptLine first, out PromptLine second) {
       first = default;
@@ -95,7 +105,13 @@ namespace BottleneckShift.View {
     }
 
     public void BeginLayout() {
-      _placedCount = 0;
+      _anchors.Clear();
+      _blocked.Clear();
+    }
+
+    public void Avoid(Rect area, Rect outline) {
+      _anchors.Add(outline);
+      _blocked.Add(area);
     }
 
     public Vector2 Place(Vector2 feet, Vector2 head, Vector2 size, Vector2 canvasSize) {
@@ -104,26 +120,29 @@ namespace BottleneckShift.View {
         top = head.y + GapAboveHead + size.y;
       }
       var preferred = new Vector2(Mathf.Clamp(feet.x - size.x / 2f, ScreenMargin, canvasSize.x - ScreenMargin - size.x), top - size.y);
+      var aboveHead = head.y + GapAboveHead;
       var rect = new Rect(preferred, size);
       var bestCost = float.PositiveInfinity;
-      var candidates = 1 + 2 * _placedCount;
+      var candidates = 1 + 2 * _anchors.Count;
       for (int xi = 0; xi < candidates; xi++) {
         var x = CandidateX(xi, preferred.x, size.x);
-        for (int yi = 0; yi < candidates; yi++) {
-          var y = CandidateY(yi, preferred.y, size.y);
+        for (int yi = 0; yi <= candidates; yi++) {
+          var y = yi == candidates ? aboveHead : CandidateY(yi, preferred.y, size.y);
           var candidate = new Rect(x, y, size.x, size.y);
+          if (!OnScreen(candidate, canvasSize)) {
+            continue;
+          }
           var dx = x - preferred.x;
           var dy = y - preferred.y;
-          var cost = dx * dx * HorizontalMoveCost + dy * dy;
-          if (cost < bestCost && Fits(candidate, canvasSize)) {
+          var cost = dx * dx * HorizontalMoveCost + dy * dy + OverlapCost * Overlap(candidate);
+          if (cost < bestCost) {
             bestCost = cost;
             rect = candidate;
           }
         }
       }
-      if (_placedCount < _placed.Length) {
-        _placed[_placedCount++] = rect;
-      }
+      _anchors.Add(rect);
+      _blocked.Add(rect);
       return new Vector2(rect.center.x, rect.yMax);
     }
 
@@ -131,7 +150,7 @@ namespace BottleneckShift.View {
       if (index == 0) {
         return preferred;
       }
-      var other = _placed[(index - 1) / 2];
+      var other = _anchors[(index - 1) / 2];
       return index % 2 == 1 ? other.xMin - CardGap - width : other.xMax + CardGap;
     }
 
@@ -139,20 +158,23 @@ namespace BottleneckShift.View {
       if (index == 0) {
         return preferred;
       }
-      var other = _placed[(index - 1) / 2];
+      var other = _anchors[(index - 1) / 2];
       return index % 2 == 1 ? other.yMin - CardGap - height : other.yMax + CardGap;
     }
 
-    bool Fits(Rect rect, Vector2 canvasSize) {
-      if (rect.xMin < ScreenMargin || rect.yMin < ScreenMargin || rect.xMax > canvasSize.x - ScreenMargin || rect.yMax > canvasSize.y - ScreenMargin) {
-        return false;
-      }
-      for (int i = 0; i < _placedCount; i++) {
-        if (rect.Overlaps(_placed[i])) {
-          return false;
+    static bool OnScreen(Rect rect, Vector2 canvasSize) =>
+      rect.xMin >= ScreenMargin && rect.yMin >= ScreenMargin && rect.xMax <= canvasSize.x - ScreenMargin && rect.yMax <= canvasSize.y - ScreenMargin;
+
+    float Overlap(Rect rect) {
+      var area = 0f;
+      foreach (var other in _blocked) {
+        var width = Mathf.Min(rect.xMax, other.xMax) - Mathf.Max(rect.xMin, other.xMin);
+        var height = Mathf.Min(rect.yMax, other.yMax) - Mathf.Max(rect.yMin, other.yMin);
+        if (width > 0f && height > 0f) {
+          area += width * height;
         }
       }
-      return true;
+      return area;
     }
 
     public static Vector2 Smooth(Vector2 current, Vector2 target, bool placed, float deltaTime) {

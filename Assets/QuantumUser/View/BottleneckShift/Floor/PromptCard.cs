@@ -99,7 +99,7 @@ namespace BottleneckShift.View {
       }
     }
 
-    public void Show(int count, PromptLine first, PromptLine second, ButtonFace carry, ButtonFace use) {
+    public void Show(int count, PromptLine first, PromptLine second, ButtonFace carry, ButtonFace use, ButtonFace dash) {
       if (count != _lineCount) {
         _lineCount = count;
         _dirty = true;
@@ -107,21 +107,25 @@ namespace BottleneckShift.View {
           _punch.Kick(2.5f);
         }
       }
-      SetLine(0, count > 0, first, carry, use);
-      SetLine(1, count > 1, second, carry, use);
+      SetLine(0, count > 0, first, carry, use, dash);
+      SetLine(1, count > 1, second, carry, use, dash);
       if (_dirty) {
         Layout();
         _dirty = false;
       }
     }
 
-    void SetLine(int index, bool visible, PromptLine content, ButtonFace carry, ButtonFace use) {
+    void SetLine(int index, bool visible, PromptLine content, ButtonFace carry, ButtonFace use, ButtonFace dash) {
       var line = _lines[index];
       UiKit.Show(line.Root, visible);
       if (!visible) {
         return;
       }
-      var face = content.Button == SeatAction.Carry ? carry : use;
+      var face = content.Button switch {
+        SeatAction.Carry => carry,
+        SeatAction.Dash => dash,
+        _ => use,
+      };
       if (content.SameAs(line.Shown) && ReferenceEquals(face.Text, line.Face.Text) && face.Round == line.Face.Round && face.Color == line.Face.Color) {
         return;
       }

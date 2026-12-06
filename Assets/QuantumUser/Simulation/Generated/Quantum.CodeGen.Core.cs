@@ -72,6 +72,7 @@ namespace Quantum {
     MachineBlocked,
     NoToteOnMachine,
     RunNotFinished,
+    TwoAlreadyWorking,
   }
   public enum ShiftPhase : int {
     Lobby,
@@ -456,46 +457,56 @@ namespace Quantum {
   }
   [StructLayout(LayoutKind.Explicit)]
   public unsafe partial struct Machine : Quantum.IComponent {
-    public const Int32 SIZE = 80;
+    public const Int32 SIZE = 104;
     public const Int32 ALIGNMENT = 8;
-    [FieldOffset(0)]
-    public Int32 MachineIndex;
-    [FieldOffset(64)]
-    public QBoolean HandOperated;
-    [FieldOffset(4)]
-    public Int32 ProcessTimeTicks;
-    [FieldOffset(32)]
-    public Int32 SetupTimeTicks;
-    [FieldOffset(20)]
-    public Int32 SetUpFor;
-    [FieldOffset(36)]
-    public Int32 SetupTowards;
-    [FieldOffset(28)]
-    public Int32 SetupProgressTicks;
-    [FieldOffset(24)]
-    public Int32 SetupAdvancedOnTick;
-    [FieldOffset(72)]
-    public EntityRef Tote;
-    [FieldOffset(68)]
-    public QBoolean InRun;
-    [FieldOffset(12)]
-    public Int32 RunElapsedTicks;
-    [FieldOffset(16)]
-    public Int32 RunLengthTicks;
     [FieldOffset(8)]
-    public Int32 RunAdvancedOnTick;
-    [FieldOffset(60)]
-    public QBoolean Blocked;
-    [FieldOffset(56)]
-    public MachineActivity Activity;
-    [FieldOffset(48)]
-    public Int32 TicksInRun;
-    [FieldOffset(52)]
-    public Int32 TicksInSetup;
+    public Int32 MachineIndex;
+    [FieldOffset(72)]
+    public QBoolean HandOperated;
+    [FieldOffset(12)]
+    public Int32 ProcessTimeTicks;
     [FieldOffset(40)]
-    public Int32 TicksBlocked;
+    public Int32 SetupTimeTicks;
+    [FieldOffset(28)]
+    public Int32 SetUpFor;
     [FieldOffset(44)]
+    public Int32 SetupTowards;
+    [FieldOffset(36)]
+    public Int32 SetupProgressTicks;
+    [FieldOffset(32)]
+    public Int32 SetupAdvancedOnTick;
+    [FieldOffset(96)]
+    public EntityRef Tote;
+    [FieldOffset(76)]
+    public QBoolean InRun;
+    [FieldOffset(20)]
+    public Int32 RunElapsedTicks;
+    [FieldOffset(24)]
+    public Int32 RunLengthTicks;
+    [FieldOffset(16)]
+    public Int32 RunAdvancedOnTick;
+    [FieldOffset(80)]
+    [FramePrinter.FixedArrayAttribute(typeof(EntityRef), 2)]
+    private fixed Byte _Hands_[16];
+    [FieldOffset(0)]
+    public fixed Int32 HandsWorkedOnTick[2];
+    [FieldOffset(68)]
+    public QBoolean Blocked;
+    [FieldOffset(64)]
+    public MachineActivity Activity;
+    [FieldOffset(56)]
+    public Int32 TicksInRun;
+    [FieldOffset(60)]
+    public Int32 TicksInSetup;
+    [FieldOffset(48)]
+    public Int32 TicksBlocked;
+    [FieldOffset(52)]
     public Int32 TicksIdle;
+    public readonly FixedArray<EntityRef> Hands {
+      get {
+        fixed (byte* p = _Hands_) { return new FixedArray<EntityRef>(p, 8, 2); }
+      }
+    }
     public override readonly Int32 GetHashCode() {
       unchecked { 
         var hash = 17389;
@@ -512,6 +523,8 @@ namespace Quantum {
         hash = hash * 31 + RunElapsedTicks.GetHashCode();
         hash = hash * 31 + RunLengthTicks.GetHashCode();
         hash = hash * 31 + RunAdvancedOnTick.GetHashCode();
+        hash = hash * 31 + HashCodeUtils.GetArrayHashCode(Hands);
+        fixed (Int32* p = HandsWorkedOnTick) hash = hash * 31 + HashCodeUtils.GetArrayHashCode(p, 2);
         hash = hash * 31 + Blocked.GetHashCode();
         hash = hash * 31 + (Int32)Activity;
         hash = hash * 31 + TicksInRun.GetHashCode();
@@ -523,6 +536,7 @@ namespace Quantum {
     }
     public static void Serialize(void* ptr, FrameSerializer serializer) {
       var p = (Machine*)ptr;
+      serializer.Stream.SerializeBuffer(&p->HandsWorkedOnTick[0], 2);
       serializer.Stream.Serialize(&p->MachineIndex);
       serializer.Stream.Serialize(&p->ProcessTimeTicks);
       serializer.Stream.Serialize(&p->RunAdvancedOnTick);
@@ -541,6 +555,7 @@ namespace Quantum {
       QBoolean.Serialize(&p->Blocked, serializer);
       QBoolean.Serialize(&p->HandOperated, serializer);
       QBoolean.Serialize(&p->InRun, serializer);
+      FixedArray.Serialize(p->Hands, serializer, Statics.SerializeEntityRef);
       EntityRef.Serialize(&p->Tote, serializer);
     }
   }
@@ -844,6 +859,7 @@ namespace Quantum {
     }
   }
   unsafe partial class Statics {
+    public static FrameSerializer.Delegate SerializeEntityRef = EntityRef.Serialize;
     public static FrameSerializer.Delegate SerializeInput = Quantum.Input.Serialize;
     unsafe partial record TypeRegistrations {
       internal TypeRegistry CoreRegistrations = RegisterCore(registry);

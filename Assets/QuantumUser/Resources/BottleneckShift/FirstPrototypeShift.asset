@@ -27,10 +27,10 @@ MonoBehaviour:
   ToteLimit: 6
   PartTypes:
   - Name: Flange
-    RawMaterialCostCents: 1000
+    RawMaterialCostCents: 1500
     Route: 000000000100000002000000i
   - Name: Bracket
-    RawMaterialCostCents: 1500
+    RawMaterialCostCents: 2000
     Route: 000000000100000002000000i
   InitialSetUpFor: 000000000000000000000000i
   OrderSchedule:
@@ -42,137 +42,137 @@ MonoBehaviour:
       RawValue: 1966080
     PricePerPartCents: 5000
   - PartType: 1
+    QuantityByWorkerCount: 03000000030000000300000004000000i
+    ArrivalSeconds:
+      RawValue: 393216
+    DueSeconds:
+      RawValue: 3145728
+    PricePerPartCents: 7000
+  - PartType: 1
+    QuantityByWorkerCount: 00000000030000000400000004000000i
+    ArrivalSeconds:
+      RawValue: 917504
+    DueSeconds:
+      RawValue: 3538944
+    PricePerPartCents: 7000
+  - PartType: 0
     QuantityByWorkerCount: 03000000040000000500000005000000i
     ArrivalSeconds:
-      RawValue: 262144
+      RawValue: 2228224
     DueSeconds:
-      RawValue: 3211264
-    PricePerPartCents: 7000
+      RawValue: 4849664
+    PricePerPartCents: 5000
   - PartType: 1
     QuantityByWorkerCount: 00000000030000000400000005000000i
     ArrivalSeconds:
-      RawValue: 720896
-    DueSeconds:
-      RawValue: 3670016
-    PricePerPartCents: 7000
-  - PartType: 1
-    QuantityByWorkerCount: 03000000040000000500000005000000i
-    ArrivalSeconds:
-      RawValue: 1572864
-    DueSeconds:
-      RawValue: 4521984
-    PricePerPartCents: 7000
-  - PartType: 0
-    QuantityByWorkerCount: 03000000030000000400000005000000i
-    ArrivalSeconds:
-      RawValue: 2293760
+      RawValue: 2621440
     DueSeconds:
       RawValue: 5242880
-    PricePerPartCents: 5000
+    PricePerPartCents: 7000
   - PartType: 0
-    QuantityByWorkerCount: 00000000040000000500000005000000i
+    QuantityByWorkerCount: 03000000040000000400000005000000i
     ArrivalSeconds:
-      RawValue: 2883584
+      RawValue: 3014656
     DueSeconds:
-      RawValue: 5832704
+      RawValue: 5636096
     PricePerPartCents: 5000
-  - PartType: 0
+  - PartType: 1
     QuantityByWorkerCount: 03000000040000000500000005000000i
     ArrivalSeconds:
-      RawValue: 3670016
+      RawValue: 4718592
     DueSeconds:
-      RawValue: 6619136
-    PricePerPartCents: 5000
-  - PartType: 1
-    QuantityByWorkerCount: 03000000030000000400000005000000i
-    ArrivalSeconds:
-      RawValue: 4456448
-    DueSeconds:
-      RawValue: 7405568
+      RawValue: 7340032
     PricePerPartCents: 7000
-  - PartType: 1
-    QuantityByWorkerCount: 00000000040000000500000005000000i
-    ArrivalSeconds:
-      RawValue: 4980736
-    DueSeconds:
-      RawValue: 7929856
-    PricePerPartCents: 7000
-  - PartType: 1
-    QuantityByWorkerCount: 03000000030000000400000005000000i
-    ArrivalSeconds:
-      RawValue: 5701632
-    DueSeconds:
-      RawValue: 8650752
-    PricePerPartCents: 7000
-  - PartType: 0
-    QuantityByWorkerCount: 03000000040000000500000005000000i
-    ArrivalSeconds:
-      RawValue: 6553600
-    DueSeconds:
-      RawValue: 9502720
-    PricePerPartCents: 5000
   - PartType: 0
     QuantityByWorkerCount: 00000000030000000400000005000000i
     ArrivalSeconds:
-      RawValue: 7012352
+      RawValue: 5111808
     DueSeconds:
-      RawValue: 9961472
+      RawValue: 7733248
     PricePerPartCents: 5000
+  - PartType: 1
+    QuantityByWorkerCount: 03000000040000000500000005000000i
+    ArrivalSeconds:
+      RawValue: 5505024
+    DueSeconds:
+      RawValue: 8126464
+    PricePerPartCents: 7000
   - PartType: 0
     QuantityByWorkerCount: 03000000040000000500000005000000i
     ArrivalSeconds:
-      RawValue: 7798784
+      RawValue: 7208960
     DueSeconds:
-      RawValue: 10747904
+      RawValue: 9830400
+    PricePerPartCents: 5000
+  - PartType: 1
+    QuantityByWorkerCount: 00000000030000000400000005000000i
+    ArrivalSeconds:
+      RawValue: 7602176
+    DueSeconds:
+      RawValue: 10223616
+    PricePerPartCents: 7000
+  - PartType: 0
+    QuantityByWorkerCount: 03000000040000000400000005000000i
+    ArrivalSeconds:
+      RawValue: 7995392
+    DueSeconds:
+      RawValue: 10616832
     PricePerPartCents: 5000
   - PartType: 1
     QuantityByWorkerCount: 03000000040000000500000005000000i
     ArrivalSeconds:
-      RawValue: 8650752
+      RawValue: 9699328
     DueSeconds:
-      RawValue: 11599872
+      RawValue: 12320768
     PricePerPartCents: 7000
-  - PartType: 1
+  - PartType: 0
     QuantityByWorkerCount: 00000000030000000400000005000000i
     ArrivalSeconds:
-      RawValue: 9109504
+      RawValue: 10092544
     DueSeconds:
-      RawValue: 12058624
-    PricePerPartCents: 7000
+      RawValue: 12713984
+    PricePerPartCents: 5000
   - PartType: 1
     QuantityByWorkerCount: 03000000040000000500000005000000i
     ArrivalSeconds:
-      RawValue: 9961472
+      RawValue: 10485760
     DueSeconds:
-      RawValue: 12910592
+      RawValue: 13107200
     PricePerPartCents: 7000
   - PartType: 0
     QuantityByWorkerCount: 03000000030000000400000005000000i
     ArrivalSeconds:
-      RawValue: 10682368
+      RawValue: 12451840
     DueSeconds:
-      RawValue: 13631488
+      RawValue: 15204352
     PricePerPartCents: 5000
-  - PartType: 0
-    QuantityByWorkerCount: 00000000040000000500000005000000i
+  - PartType: 1
+    QuantityByWorkerCount: 00000000030000000300000004000000i
     ArrivalSeconds:
-      RawValue: 11272192
+      RawValue: 13500416
     DueSeconds:
-      RawValue: 14221312
-    PricePerPartCents: 5000
+      RawValue: 15728640
+    PricePerPartCents: 7000
   - PartType: 0
-    QuantityByWorkerCount: 03000000040000000500000005000000i
+    QuantityByWorkerCount: 02000000030000000300000004000000i
     ArrivalSeconds:
-      RawValue: 12517376
+      RawValue: 14286848
     DueSeconds:
-      RawValue: 15466496
+      RawValue: 15728640
     PricePerPartCents: 5000
+  - PartType: 1
+    QuantityByWorkerCount: 02000000030000000300000003000000i
+    ArrivalSeconds:
+      RawValue: 15073280
+    DueSeconds:
+      RawValue: 15728640
+    PricePerPartCents: 7000
   OrderPriceFallSeconds:
     RawValue: 2621440
   WageCentsPerWorkerMinute: 600
   PowerCentsPerMinute: 600
-  CarryingCostCentsPerPartMinute: 300
-  ProfitTargetCentsByWorkerCount: 580f020000000000f895030000000000588004000000000088f5040000000000l
+  CarryingCostCentsPerPartMinute: 400
+  ProfitTargetCentsByWorkerCount: 74b7010000000000400d03000000000080a9030000000000280b040000000000l
   ToteView:
     Id:
       Value: 0

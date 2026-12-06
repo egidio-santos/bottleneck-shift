@@ -1,5 +1,6 @@
 namespace BottleneckShift.Simulation.Tests {
   using NUnit.Framework;
+  using Photon.Deterministic;
   using Quantum;
   using Assert = NUnit.Framework.Assert;
 
@@ -119,18 +120,44 @@ namespace BottleneckShift.Simulation.Tests {
     }
 
     [Test]
-    public void HandRun_ASecondWorkerGivesNoSpeedUp() {
+    public void HandRun_ASecondWorkerDoublesTheSpeed() {
       using var driver = ToteOnSaw(4, players: 2);
       driver.TeleportTo(1, "Saw");
-      var ticks = driver.MachineState("Saw").ProcessTimeTicks * 2;
+      var ticks = driver.MachineState("Saw").ProcessTimeTicks;
 
       driver.SetButton(0, DriverButton.Use, true);
       driver.SetButton(1, DriverButton.Use, true);
       driver.Step(ticks);
 
-      Assert.AreEqual(ticks, driver.MachineState("Saw").RunElapsedTicks);
+      var saw = driver.MachineState("Saw");
+      Assert.AreEqual(2 * ticks, saw.RunElapsedTicks);
+      Assert.AreEqual(2, saw.RunPartsDone);
+      Assert.AreEqual(ticks, saw.TicksInRun, "Utilization counts time, not hands");
       Assert.IsTrue(driver.WorkerState(0).IsWorkingParts);
       Assert.IsTrue(driver.WorkerState(1).IsWorkingParts);
+    }
+
+    [Test]
+    public void HandRun_AThirdWorkerIsRefused_AndTakesOverWhenAHandLetsGo() {
+      using var driver = ToteOnSaw(6, players: 3);
+      driver.TeleportTo(1, "Saw");
+      driver.PlaceAt(2, driver.StandingPointAt("Saw") + new FPVector2(FP._0_75, 0), -driver.Frame.Get<Station>(driver.Station("Saw")).Front);
+      driver.SetButton(0, DriverButton.Use, true);
+      driver.SetButton(1, DriverButton.Use, true);
+      driver.Step(4);
+      Assert.AreEqual(driver.Station("Saw"), driver.WorkerState(2).Target);
+
+      var elapsedBefore = driver.MachineState("Saw").RunElapsedTicks;
+      driver.SetButton(2, DriverButton.Use, true);
+      driver.Step(10);
+      Assert.AreEqual(new[] { RefusalReason.TwoAlreadyWorking }, driver.Refusals.ToArray());
+      Assert.IsFalse(driver.WorkerState(2).IsWorkingParts);
+      Assert.AreEqual(elapsedBefore + 2 * 10, driver.MachineState("Saw").RunElapsedTicks, "a third Worker adds no speed");
+
+      driver.SetButton(0, DriverButton.Use, false);
+      driver.Step(3);
+      Assert.IsFalse(driver.WorkerState(0).IsWorkingParts);
+      Assert.IsTrue(driver.WorkerState(2).IsWorkingParts, "the free hand goes to the Worker still holding");
     }
 
     [Test]

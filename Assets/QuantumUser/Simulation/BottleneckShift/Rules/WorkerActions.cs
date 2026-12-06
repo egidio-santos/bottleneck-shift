@@ -104,7 +104,7 @@ namespace Quantum {
         return pressed ? PreviewRelease(f, worker, rack->PartType) : UsePreview.Nothing;
       }
       if (f.Unsafe.TryGetPointer<Machine>(target, out var machine)) {
-        return PreviewMachine(f, machine, pressed);
+        return PreviewMachine(f, workerEntity, machine, pressed);
       }
       return pressed && worker->Tote != EntityRef.None ? UsePreview.Does(UseAction.Throw) : UsePreview.Nothing;
     }
@@ -130,21 +130,28 @@ namespace Quantum {
       return null;
     }
 
-    static UsePreview PreviewMachine(Frame f, Machine* machine, bool pressed) {
+    static UsePreview PreviewMachine(Frame f, EntityRef workerEntity, Machine* machine, bool pressed) {
       var refusal = MachineRefusal(f, machine);
       if (refusal.HasValue) {
         return pressed ? UsePreview.Refused(refusal.Value) : UsePreview.Nothing;
       }
       if (machine->HandOperated && machine->InRun) {
-        return UsePreview.Does(UseAction.WorkParts);
+        return PreviewWorkParts(f, workerEntity, machine, pressed);
       }
       if (machine->SetUpFor != f.Unsafe.GetPointer<Tote>(machine->Tote)->PartType) {
         return UsePreview.Does(UseAction.SetUp);
       }
       if (machine->HandOperated) {
-        return UsePreview.Does(UseAction.WorkParts);
+        return PreviewWorkParts(f, workerEntity, machine, pressed);
       }
       return pressed ? UsePreview.Does(UseAction.StartRun) : UsePreview.Nothing;
+    }
+
+    static UsePreview PreviewWorkParts(Frame f, EntityRef workerEntity, Machine* machine, bool pressed) {
+      if (MachineRuns.HasHandFree(f, machine, workerEntity)) {
+        return UsePreview.Does(UseAction.WorkParts);
+      }
+      return pressed ? UsePreview.Refused(RefusalReason.TwoAlreadyWorking) : UsePreview.Nothing;
     }
 
     static RefusalReason InRunRefusal(Machine* machine) => machine->HandOperated ? RefusalReason.RunNotFinished : RefusalReason.MachineInRun;

@@ -11,6 +11,12 @@ namespace BottleneckShift.View {
     const float SemitoneRatio = 1.0594631f;
     const float AimLift = 0.5f;
     const float MarkerLift = 0.03f;
+    const float AimDotAvoidPixels = 14f;
+    const float AimMarkerAvoidPixels = 50f;
+    const float ShippedBelowDockPixels = 70f;
+    const float ShippedDropPixels = 20f;
+    const float DockMessageLiftPixels = 90f;
+    const int DashHintSeconds = 20;
 
     sealed class WorkerParts {
       public WorkerVisual Visual;
@@ -19,6 +25,7 @@ namespace BottleneckShift.View {
       public AimPreview Aim;
       public PlayerRef Player;
       public bool Dashing;
+      public bool HasDashed;
     }
 
     readonly Transform _root;
@@ -37,6 +44,7 @@ namespace BottleneckShift.View {
     readonly Dictionary<int, string> _machineNames = new Dictionary<int, string>();
     readonly Dictionary<EntityRef, string> _workVerbs = new Dictionary<EntityRef, string>();
     readonly Dictionary<int, StationVisual> _machineByIndex = new Dictionary<int, StationVisual>();
+    readonly Dictionary<int, StationVisual> _rackByPartType = new Dictionary<int, StationVisual>();
     readonly List<StationVisual> _panelOrder = new List<StationVisual>();
     readonly float[] _panelX = new float[8];
     readonly Seat[] _seatOfPlayer = new Seat[LocalPlayerSeats.MaxSeats];
@@ -132,6 +140,9 @@ namespace BottleneckShift.View {
           _panelOrder.Add(visual);
         } else {
           visual.UpdateStation(deltaTime);
+        }
+        if (pair.Component.Kind == StationKind.Rack) {
+          _rackByPartType[spec.PartType] = visual;
         }
         if (pair.Component.Kind == StationKind.Dock) {
           _dock = visual;
@@ -239,7 +250,7 @@ namespace BottleneckShift.View {
         _sounds.PlayAt(Sound.Shipped, _dock.Center.x);
         _dock.KickBody(3f);
         _popups.Show(new Vector3(_dock.Center.x, _dock.Height + 0.3f, _dock.Center.y), _text.Format("popup.shipped", shipped - _shippedSeen), Look.Text,
-          1.4f, Look.BodyTextSize, 30f);
+          1.4f, Look.BodyTextSize, -ShippedDropPixels, -ShippedBelowDockPixels);
       }
       _shippedSeen = shipped;
     }
@@ -280,12 +291,19 @@ namespace BottleneckShift.View {
           _sounds.PlayAt(Sound.Dash, position.x);
         }
         parts.Dashing = dashing;
-        parts.Visual.Update(position, Look.Flat(worker.Facing), dashing, worker.Tote != EntityRef.None, worker.IsAiming, worker.IsSettingUp,
+        if (!running) {
+          parts.HasDashed = false;
+        } else if (dashing) {
+          parts.HasDashed = true;
+        }
+        var cooldownTicks = Mathf.Max(1f, ShiftAssets.Worker(f).DashCooldownSeconds.AsFloat * f.UpdateRate);
+        var dashReady = 1f - Mathf.Clamp01(worker.DashCooldownTicksLeft / cooldownTicks);
+        parts.Visual.Update(position, Look.Flat(worker.Facing), dashing, dashReady, worker.Tote != EntityRef.None, worker.IsAiming, worker.IsSettingUp,
           worker.IsWorkingParts, deltaTime);
         ShowTarget(f, floor, parts.Visual.TargetFrame, worker, running);
         ShowAim(f, pair.Entity, parts.Aim, worker, running, time);
         ShowNextStop(f, shift, parts, worker, running, time, deltaTime);
-        FillCard(f, pair.Entity, parts, worker);
+        FillCard(f, pair.Entity, parts, worker, running);
         _cardOrder.Add(parts);
       }
       RemoveStale(_workers, v => {
@@ -297,24 +315,33 @@ namespace BottleneckShift.View {
       PlaceCards(camera, deltaTime);
     }
 
-    void FillCard(Frame f, EntityRef entity, WorkerParts parts, Worker worker) {
+    void FillCard(Frame f, EntityRef entity, WorkerParts parts, Worker worker, bool running) {
       var index = Look.PlayerIndex(worker.Player);
       var seat = index < _seatOfPlayer.Length ? _seatOfPlayer[index] : null;
       if (seat == null) {
-        parts.Card.Show(0, default, default, default, default);
+        parts.Card.Show(0, default, default, default, default, default);
         return;
       }
       var carry = WorkerActions.PreviewCarry(f, entity);
       var use = WorkerActions.PreviewUse(f, entity, pressed: true);
       var workVerb = _workVerbs.TryGetValue(worker.Target, out var verb) ? verb : null;
       var count = _prompts.Build(carry, use, workVerb, out var first, out var second);
-      parts.Card.Show(count, first, second, _prompts.CarryFace(seat.Kind), _prompts.UseFace(seat.Kind));
+      if (count == 0 && running && !parts.HasDashed && ShiftGlobals.Read(f).ClockTicks < DashHintSeconds * f.UpdateRate) {
+        first = _prompts.DashLine;
+        count = 1;
+      }
+      parts.Card.Show(count, first, second, _prompts.CarryFace(seat.Kind), _prompts.UseFace(seat.Kind), _prompts.DashFace(seat.Kind));
     }
 
     void PlaceCards(Camera camera, float deltaTime) {
       _cardOrder.Sort(ByPlayer);
       _prompts.BeginLayout();
       var canvasSize = new Vector2(_ui.ReferenceScreenWidth, _ui.ReferenceScreenHeight);
+      foreach (var parts in _cardOrder) {
+        if (parts.Aim.Visible) {
+          AvoidAim(camera, parts.Aim);
+        }
+      }
       foreach (var parts in _cardOrder) {
         var feet = _ui.ToCanvas(camera.WorldToScreenPoint(parts.Visual.Position));
         var head = _ui.ToCanvas(camera.WorldToScreenPoint(parts.Visual.Position + Vector3.up * (Look.WorkerHeight + 0.1f)));
@@ -325,13 +352,55 @@ namespace BottleneckShift.View {
       }
     }
 
+    void AvoidAim(Camera camera, AimPreview aim) {
+      var outline = ScreenPoint(camera, aim.Dot(0), Vector2.zero);
+      var previous = outline;
+      for (int i = 1; i < AimPreview.DotCount; i++) {
+        var dot = ScreenPoint(camera, aim.Dot(i), Vector2.zero);
+        outline = Grow(outline, dot);
+        _prompts.Avoid(Grow(previous, dot), outline);
+        previous = dot;
+      }
+      var marker = ScreenPoint(camera, aim.Marker, Vector2.one * AimMarkerAvoidPixels);
+      _prompts.Avoid(Grow(previous, marker), Grow(outline, marker));
+      if (aim.PointerShown) {
+        var pointer = ScreenPoint(camera, aim.Pointer, Vector2.one * AimMarkerAvoidPixels);
+        _prompts.Avoid(pointer, Grow(outline, pointer));
+      }
+    }
+
+    Rect ScreenPoint(Camera camera, Vector3 world, Vector2 halfSize) {
+      var point = _ui.ToCanvas(camera.WorldToScreenPoint(world));
+      var half = Vector2.Max(halfSize, Vector2.one * AimDotAvoidPixels);
+      return new Rect(point - half, half * 2f);
+    }
+
+    static Rect Grow(Rect a, Rect b) => Rect.MinMaxRect(Mathf.Min(a.xMin, b.xMin), Mathf.Min(a.yMin, b.yMin), Mathf.Max(a.xMax, b.xMax),
+      Mathf.Max(a.yMax, b.yMax));
+
     void ShowNextStop(Frame f, ShiftConfig shift, WorkerParts parts, Worker worker, bool running, float time, float deltaTime) {
-      var stop = running && f.TryGet<Tote>(worker.Tote, out var tote) ? NextStopOf(shift, tote) : null;
+      var stop = !running ? null : f.TryGet<Tote>(worker.Tote, out var tote) ? NextStopOf(shift, tote) : RackWhileNoToteExists(f);
       if (stop == null) {
         parts.Marker.Show(false, default, default, 0, time, deltaTime);
         return;
       }
       parts.Marker.Show(true, stop.FrontEdge, stop.Front, Look.PlayerIndex(worker.Player), time, deltaTime);
+    }
+
+    StationVisual RackWhileNoToteExists(Frame f) {
+      if (f.ComponentCount<Tote>() > 0) {
+        return null;
+      }
+      var first = default(Order);
+      var found = false;
+      foreach (var pair in f.GetComponentIterator<Order>()) {
+        var order = pair.Component;
+        if (order.Status == OrderStatus.Open && order.Filled < order.Quantity && (!found || order.DueTick < first.DueTick)) {
+          first = order;
+          found = true;
+        }
+      }
+      return found && _rackByPartType.TryGetValue(first.PartType, out var rack) ? rack : null;
     }
 
     StationVisual NextStopOf(ShiftConfig shift, Tote tote) {
@@ -403,8 +472,10 @@ namespace BottleneckShift.View {
       var aim = ToteThrows.Aim(f, entity);
       var from = Look.World(aim.From, Look.CarryHeight + AimLift);
       var arcEnd = Look.World(aim.Landing, ArcEndHeight(f, aim.Target));
-      var marker = Look.World(aim.Landing, (f.Has<Worker>(aim.Target) ? 0f : arcEnd.y) + MarkerLift);
-      preview.Show(from, arcEnd, marker, aim.IsSafe, time);
+      var caught = f.Has<Worker>(aim.Target);
+      var marker = Look.World(aim.Landing, (caught ? 0f : arcEnd.y) + MarkerLift);
+      var mark = caught ? AimMark.Caught : aim.IsSafe ? AimMark.Lands : AimMark.Breaks;
+      preview.Show(from, arcEnd, marker, mark, time);
     }
 
     float FlightHeight(Frame f, Tote tote, Vector2 flat) {
@@ -476,7 +547,7 @@ namespace BottleneckShift.View {
       if (_dock == null) {
         return;
       }
-      _popups.Show(DockWorldPoint, message, color, 2.6f, Look.BigTextSize, lift: 70f);
+      _popups.Show(DockWorldPoint, message, color, 2.6f, Look.BigTextSize, lift: DockMessageLiftPixels);
       _dock.KickBody(4f);
     }
 

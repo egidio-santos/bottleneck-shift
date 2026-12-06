@@ -23,9 +23,9 @@ MonoBehaviour:
   Speed:
     RawValue: 262144
   DashSpeed:
-    RawValue: 655360
+    RawValue: 786432
   DashSeconds:
-    RawValue: 9830
+    RawValue: 12288
   DashCooldownSeconds:
     RawValue: 49152
   Reach:

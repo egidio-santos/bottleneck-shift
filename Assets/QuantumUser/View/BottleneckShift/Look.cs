@@ -41,6 +41,7 @@ namespace BottleneckShift.View {
     public static readonly Color LampRed = new Color(1.00f, 0.22f, 0.18f);
     public static readonly Color PadCarry = new Color(0.30f, 0.68f, 0.22f);
     public static readonly Color PadUse = new Color(0.18f, 0.45f, 0.92f);
+    public static readonly Color PadDash = new Color(0.85f, 0.22f, 0.2f);
     public static readonly Color KeyCap = new Color(0.88f, 0.89f, 0.92f);
     public static readonly Color KeyText = new Color(0.08f, 0.09f, 0.11f);
 

@@ -10,6 +10,7 @@ namespace BottleneckShift.View {
     const float SectionGap = 16f;
     const float TopOfColumns = -120f;
     const float FadeInSeconds = 0.25f;
+    const float MinShareToNameTheBottleneck = 0.5f;
 
     readonly UiKit _ui;
     readonly ScreenText _text;
@@ -73,25 +74,41 @@ namespace BottleneckShift.View {
       left.Row(_text["report.target"], _text.EurosAndCents(g.ProfitTargetCents), Look.Text);
       left.Row("", g.ProfitTargetReached ? _text["report.targetReached"] : _text["report.targetMissed"],
         g.ProfitTargetReached ? Look.Good : Look.Bad, Look.TitleTextSize);
+      left.Header(_text["report.orders"]);
+      left.Row(_text["report.completed"], tally.OrdersCompleted.ToString(), Look.Text);
+      left.Row(_text["report.late"], tally.OrdersCompletedLate.ToString(), Look.Text);
+      left.Row(_text["report.cancelled"], tally.OrdersCancelled.ToString(), Look.Text);
+      left.Row(_text["report.openAtEnd"], tally.OrdersOpen.ToString(), tally.OrdersOpen > 0 ? Look.Warn : Look.Text);
+      if (tally.OrdersOpen > 0) {
+        left.Line(OpenOrders(f), Look.Warn);
+      }
 
       var floor = ShiftAssets.Floor(f);
       var right = new Column(this, ColumnGap / 2f);
       right.Header(_text["report.machines"]);
       var bottleneckName = "";
       var bottleneck = default(Machine);
+      var bottleneckShare = 0f;
+      var highestShare = 0f;
       foreach (var pair in f.GetComponentIterator<Machine>()) {
         var name = _text.Station(floor.Stations[f.Get<Station>(pair.Entity).SpecIndex].Name);
-        var share = Mathf.RoundToInt(pair.Component.Utilization(g.ClockTicks).AsFloat * 100f);
-        right.Row(name, _text.Format("report.machineShare", share), Look.Text);
+        var share = pair.Component.Utilization(g.ClockTicks).AsFloat;
+        highestShare = Mathf.Max(highestShare, share);
+        right.Row(name, _text.Format("report.machineShare", Mathf.RoundToInt(share * 100f)), Look.Text);
         if (pair.Entity == g.Bottleneck) {
           bottleneckName = name;
           bottleneck = pair.Component;
+          bottleneckShare = share;
         }
       }
       right.Gap();
-      right.Row(_text["report.bottleneck"], bottleneckName, Look.Warn);
-      right.Row(_text.Format("report.bottleneckIdle", bottleneckName), _text.Duration(bottleneck.TicksIdle, rate), Look.Text);
-      right.Row(_text.Format("report.bottleneckBlocked", bottleneckName), _text.Duration(bottleneck.TicksBlocked, rate), Look.Text);
+      if (bottleneckShare >= highestShare && bottleneckShare >= MinShareToNameTheBottleneck) {
+        right.Row(_text["report.bottleneck"], bottleneckName, Look.Warn);
+        right.Row(_text.Format("report.bottleneckIdle", bottleneckName), _text.Duration(bottleneck.TicksIdle, rate), Look.Text);
+        right.Row(_text.Format("report.bottleneckBlocked", bottleneckName), _text.Duration(bottleneck.TicksBlocked, rate), Look.Text);
+      } else {
+        right.Row(_text["report.bottleneck"], _text["report.bottleneckUnclear"], Look.TextDim);
+      }
       right.Header(_text["report.parts"]);
       right.Row(_text["report.released"], tally.PartsReleased.ToString(), Look.Text);
       right.Row(_text["report.shipped"], tally.PartsShipped.ToString(), Look.Text);
@@ -102,10 +119,20 @@ namespace BottleneckShift.View {
       if (tally.PartsAtDock > 0) {
         right.Row(_text["report.atDock"], tally.PartsAtDock.ToString(), Look.Text);
       }
-      right.Header(_text["report.orders"]);
-      right.Row(_text["report.completed"], tally.OrdersCompleted.ToString(), Look.Text);
-      right.Row(_text["report.late"], tally.OrdersCompletedLate.ToString(), Look.Text);
-      right.Row(_text["report.cancelled"], tally.OrdersCancelled.ToString(), Look.Text);
+    }
+
+    string OpenOrders(Frame f) {
+      var shift = ShiftAssets.Shift(f);
+      var line = "";
+      foreach (var pair in f.GetComponentIterator<Order>()) {
+        var order = pair.Component;
+        if (order.Status != OrderStatus.Open) {
+          continue;
+        }
+        var entry = _text.Format("report.openOrder", _text.PartType(shift.PartTypes[order.PartType].Name), order.Filled, order.Quantity);
+        line = line.Length == 0 ? entry : _text.Format("report.openOrderAndNext", line, entry);
+      }
+      return line;
     }
 
     sealed class Column {
@@ -133,6 +160,11 @@ namespace BottleneckShift.View {
         Cell(label, TextAnchor.MiddleLeft, Look.Text, Look.BodyTextSize, false, height);
         Cell(value, TextAnchor.MiddleRight, valueColor, size, true, height);
         _y -= height;
+      }
+
+      public void Line(string value, Color color) {
+        Cell(value, TextAnchor.MiddleLeft, color, Look.BodyTextSize, false);
+        _y -= RowHeight;
       }
 
       public void Gap() => _y -= SectionGap;

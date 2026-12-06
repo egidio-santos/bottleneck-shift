@@ -18,6 +18,10 @@ namespace BottleneckShift.Simulation.Tests {
     public float StageForTheOvenSeconds = 5f;
     public float MaxOvenSecondsPerTote = float.MaxValue;
     public bool ThrowWhenClear;
+    public bool WorkMachinesTogether;
+    public float ReleaseHandlingSeconds = 8f;
+    public float HandlingBetweenMachinesSeconds = 4f;
+    public float CarryToDockSeconds = 5f;
 
     public static TeamPolicy Paced => new TeamPolicy {
       Name = "paced",
@@ -25,6 +29,10 @@ namespace BottleneckShift.Simulation.Tests {
       QueueByDueTimeAndSetup = true,
       StopReleasingInTime = true,
       MaxOvenSecondsPerTote = 16f,
+      ReleaseHandlingSeconds = 5f,
+      HandlingBetweenMachinesSeconds = 3f,
+      CarryToDockSeconds = 3f,
+      WorkMachinesTogether = true,
     };
 
     public static TeamPolicy PacedThrowing {
@@ -40,15 +48,16 @@ namespace BottleneckShift.Simulation.Tests {
       Name = "every machine busy",
       Release = ReleaseRule.WheneverNothingWaitsForTheSaw,
       FullTotesOnly = true,
+      WorkMachinesTogether = true,
     };
 
-    public static TeamPolicy ScheduleOrder => new TeamPolicy {
-      Name = "schedule order",
+    public static TeamPolicy OrdersAsTheyArrive => new TeamPolicy {
+      Name = "orders as they arrive",
       Release = ReleaseRule.ForEveryOrderShown,
       UpcomingOrdersSeen = 0,
-      FullTotesOnly = true,
+      MaxOvenSecondsPerTote = 0f,
     };
 
-    public static TeamPolicy[] All => new[] { Paced, ScheduleOrder, EveryMachineBusy };
+    public static TeamPolicy[] All => new[] { Paced, OrdersAsTheyArrive, EveryMachineBusy };
   }
 }

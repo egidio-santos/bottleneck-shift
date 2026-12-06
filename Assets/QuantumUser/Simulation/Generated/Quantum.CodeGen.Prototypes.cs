@@ -113,6 +113,10 @@ namespace Quantum.Prototypes {
     public Int32 RunElapsedTicks;
     public Int32 RunLengthTicks;
     public Int32 RunAdvancedOnTick;
+    [ArrayLengthAttribute(2)]
+    public MapEntityId[] Hands = new MapEntityId[2];
+    [ArrayLengthAttribute(2)]
+    public Int32[] HandsWorkedOnTick = new Int32[2];
     public QBoolean Blocked;
     public Quantum.QEnum32<MachineActivity> Activity;
     public Int32 TicksInRun;
@@ -138,6 +142,12 @@ namespace Quantum.Prototypes {
       result.RunElapsedTicks = this.RunElapsedTicks;
       result.RunLengthTicks = this.RunLengthTicks;
       result.RunAdvancedOnTick = this.RunAdvancedOnTick;
+      for (int i = 0, count = PrototypeValidator.CheckLength(Hands, 2, in context); i < count; ++i) {
+        PrototypeValidator.FindMapEntity(this.Hands[i], in context, out *result.Hands.GetPointer(i));
+      }
+      for (int i = 0, count = PrototypeValidator.CheckLength(HandsWorkedOnTick, 2, in context); i < count; ++i) {
+        result.HandsWorkedOnTick[i] = this.HandsWorkedOnTick[i];
+      }
       result.Blocked = this.Blocked;
       result.Activity = this.Activity;
       result.TicksInRun = this.TicksInRun;

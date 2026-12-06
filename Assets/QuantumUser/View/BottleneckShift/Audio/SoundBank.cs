@@ -188,9 +188,10 @@ namespace BottleneckShift.View {
           return b;
         }
         case Sound.Dash: {
-          var b = SoundSynth.Buffer(0.22f);
-          SoundSynth.Noise(b, 0f, 0.22f, 500f, 2200f, 0.03f, 0.09f, 1f, 15);
-          SoundSynth.Finish(b, QuietRms);
+          var b = SoundSynth.Buffer(0.3f);
+          SoundSynth.Noise(b, 0f, 0.3f, 350f, 3200f, 0.02f, 0.12f, 1f, 15);
+          SoundSynth.Tone(b, 0f, 0.16f, 240f, 720f, new[] { 1f, 0.35f }, 0.004f, 0.08f, 0.45f);
+          SoundSynth.Finish(b, MediumRms);
           return b;
         }
         case Sound.Join: {

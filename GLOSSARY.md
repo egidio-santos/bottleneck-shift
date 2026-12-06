@@ -52,11 +52,11 @@ The work a Worker does at a Machine to switch it from one Part type to another. 
 _Avoid_: Changeover, tooling, prep
 
 **Run**:
-A Machine processing the Batch in a loaded Tote one Part after another. On a hand-operated Machine the Run moves only while a Worker holds the button and pauses, keeping its progress, when they let go; a second Worker adds no speed. On an automatic Machine one press starts the Run and it goes on its own until it finishes.
+A Machine processing the Batch in a loaded Tote one Part after another. On a hand-operated Machine the Run moves only while a Worker holds the button and pauses, keeping its progress, when they let go; two Workers holding the button together work it twice as fast, and a third is turned away. On an automatic Machine one press starts the Run and it goes on its own until it finishes.
 _Avoid_: Cycle, job
 
 **Process time**:
-The time a Machine needs for one Part, shown on the Machine. It is fixed at the start of a Shift from the number of Workers, and may be rolled for each Part within a range.
+The time a Machine needs for one Part, shown on the Machine; on a hand-operated Machine, the time with one Worker holding the button. It is fixed at the start of a Shift from the number of Workers, and may be rolled for each Part within a range.
 _Avoid_: Cycle time, duration
 
 **Utilization**:

@@ -19,7 +19,7 @@ namespace BottleneckShift.Simulation.Tests {
       Assert.AreEqual(0, tote.RouteStepsDone);
       Assert.AreEqual(TotePlace.Carried, tote.Place);
       Assert.AreEqual(1, driver.Tally.PartsReleased);
-      Assert.AreEqual(1500, driver.Money.RawMaterialReleasedCents);
+      Assert.AreEqual(driver.RawCost(1), driver.Money.RawMaterialReleasedCents);
       Assert.AreEqual(1, driver.Tally.PartsInInventory);
     }
 
@@ -49,7 +49,7 @@ namespace BottleneckShift.Simulation.Tests {
 
       Assert.AreEqual(6, driver.ToteState(driver.CarriedTote(0)).PartCount);
       Assert.AreEqual(6, driver.Tally.PartsReleased);
-      Assert.AreEqual(6 * 1000, driver.Money.RawMaterialReleasedCents);
+      Assert.AreEqual(6 * driver.RawCost(0), driver.Money.RawMaterialReleasedCents);
       Assert.AreEqual(new[] { RefusalReason.ToteAtLimit }, driver.Refusals.ToArray());
     }
 

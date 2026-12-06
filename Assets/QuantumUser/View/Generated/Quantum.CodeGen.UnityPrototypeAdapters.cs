@@ -64,6 +64,10 @@ namespace Quantum.Prototypes.Unity {
     public Int32 RunElapsedTicks;
     public Int32 RunLengthTicks;
     public Int32 RunAdvancedOnTick;
+    [ArrayLengthAttribute(2)]
+    public Quantum.QuantumEntityPrototype[] Hands = new Quantum.QuantumEntityPrototype[2];
+    [ArrayLengthAttribute(2)]
+    public Int32[] HandsWorkedOnTick = new Int32[2];
     public QBoolean Blocked;
     public Quantum.QEnum32<MachineActivity> Activity;
     public Int32 TicksInRun;
@@ -86,6 +90,8 @@ namespace Quantum.Prototypes.Unity {
       converter.Convert(this.RunElapsedTicks, out result.RunElapsedTicks);
       converter.Convert(this.RunLengthTicks, out result.RunLengthTicks);
       converter.Convert(this.RunAdvancedOnTick, out result.RunAdvancedOnTick);
+      converter.Convert(this.Hands, out result.Hands);
+      converter.Convert(this.HandsWorkedOnTick, out result.HandsWorkedOnTick);
       converter.Convert(this.Blocked, out result.Blocked);
       converter.Convert(this.Activity, out result.Activity);
       converter.Convert(this.TicksInRun, out result.TicksInRun);

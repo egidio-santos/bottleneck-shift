@@ -36,12 +36,14 @@ namespace BottleneckShift.Simulation.Tests {
     static readonly FP ArrivalTolerance = FP._0_05;
 
     readonly Input[] _inputs = new Input[MaxPlayers];
+    Func<Frame> _liveFrame;
 
     public FrameEmulator Emulator { get; }
     public ShiftConfig Shift { get; }
     public FloorConfig Floor { get; }
     public WorkerConfig Worker { get; }
-    public Frame Frame => Emulator.Frame;
+    public Frame Frame => _liveFrame != null ? _liveFrame() : Emulator.Frame;
+    public bool IsLive => _liveFrame != null;
     public int ClockTicks => Frame.Global->ClockTicks;
     public ShiftPhase Phase => Frame.Global->Phase;
     public ShiftMoney Money => Frame.Global->Money;
@@ -77,6 +79,16 @@ namespace BottleneckShift.Simulation.Tests {
       return driver;
     }
 
+    public static ShiftDriver Live(Func<Frame> frame) {
+      var driver = new ShiftDriver(AssetDatabase.LoadAssetAtPath<ShiftConfig>(ConfigFolder + "FirstPrototypeShift.asset"),
+        AssetDatabase.LoadAssetAtPath<FloorConfig>(ConfigFolder + "FirstPrototypeFloor.asset"),
+        AssetDatabase.LoadAssetAtPath<WorkerConfig>(ConfigFolder + "Workers.asset"));
+      driver._liveFrame = frame;
+      return driver;
+    }
+
+    public Input InputOf(int player) => _inputs[player];
+
     public void Dispose() {
       Emulator.Dispose();
     }
@@ -94,19 +106,23 @@ namespace BottleneckShift.Simulation.Tests {
     public void Step(int ticks = 1) {
       Emulator.Step(ticks);
       foreach (var e in Emulator.Events) {
-        switch (e) {
-          case EventActionRefused refused:
-            Refusals.Add(refused.Reason);
-            RefusalsBy.Add((refused.Worker, refused.Reason));
-            break;
-          case EventOrderPaid paid: OrdersPaid.Add(new PaidOrder(paid.Order, paid.AmountCents, paid.Late)); break;
-          case EventOrderCancelled cancelled: OrdersCancelled.Add(cancelled.Order); break;
-          case EventShiftPhaseChanged changed: PhaseChanges.Add(changed.Phase); break;
-          case EventToteThrown thrown: Thrown.Add((thrown.Tote, thrown.Worker, thrown.Target, thrown.Safe)); break;
-          case EventToteCaught caught: Caught.Add((caught.Tote, caught.Worker, caught.Thrower)); break;
-          case EventToteLanded landed: Landed.Add((landed.Tote, landed.Station, landed.Shipped)); break;
-          case EventToteBroken broken: Broken.Add((broken.Struck, broken.Position, broken.PartCount, broken.LostCents)); break;
-        }
+        Record(e);
+      }
+    }
+
+    public void Record(EventBase e) {
+      switch (e) {
+        case EventActionRefused refused:
+          Refusals.Add(refused.Reason);
+          RefusalsBy.Add((refused.Worker, refused.Reason));
+          break;
+        case EventOrderPaid paid: OrdersPaid.Add(new PaidOrder(paid.Order, paid.AmountCents, paid.Late)); break;
+        case EventOrderCancelled cancelled: OrdersCancelled.Add(cancelled.Order); break;
+        case EventShiftPhaseChanged changed: PhaseChanges.Add(changed.Phase); break;
+        case EventToteThrown thrown: Thrown.Add((thrown.Tote, thrown.Worker, thrown.Target, thrown.Safe)); break;
+        case EventToteCaught caught: Caught.Add((caught.Tote, caught.Worker, caught.Thrower)); break;
+        case EventToteLanded landed: Landed.Add((landed.Tote, landed.Station, landed.Shipped)); break;
+        case EventToteBroken broken: Broken.Add((broken.Struck, broken.Position, broken.PartCount, broken.LostCents)); break;
       }
     }
 
@@ -259,6 +275,8 @@ namespace BottleneckShift.Simulation.Tests {
       Step();
       return tote;
     }
+
+    public long RawCost(int partType) => Shift.PartTypes[partType].RawMaterialCostCents;
 
     public int AimTicksNeeded => ToteThrows.AimTicksNeeded(Frame);
 

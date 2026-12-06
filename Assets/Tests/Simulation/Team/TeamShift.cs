@@ -18,8 +18,11 @@ namespace BottleneckShift.Simulation.Tests {
     readonly Dictionary<EntityRef, int> _bornTick = new Dictionary<EntityRef, int>();
     long _floorSignature = -1;
 
-    TeamShift(int workerCount, TeamPolicy policy, HumanHandicap handicap, Action<ShiftConfig, FloorConfig, WorkerConfig> configure) {
-      Driver = ShiftDriver.Create(workerCount, configure);
+    TeamShift(int workerCount, TeamPolicy policy, HumanHandicap handicap, Action<ShiftConfig, FloorConfig, WorkerConfig> configure)
+      : this(ShiftDriver.Create(workerCount, configure), workerCount, policy, handicap) { }
+
+    TeamShift(ShiftDriver driver, int workerCount, TeamPolicy policy, HumanHandicap handicap) {
+      Driver = driver;
       Handicap = handicap ?? HumanHandicap.None;
       Map = new FloorMap(Driver);
       Workers = new WorkerScript[workerCount];
@@ -39,6 +42,27 @@ namespace BottleneckShift.Simulation.Tests {
       Action<ShiftConfig, FloorConfig, WorkerConfig> configure = null) {
       using var team = Create(workerCount, policy, handicap, configure);
       return team.PlayShift();
+    }
+
+    public static TeamShift Live(int workerCount, TeamPolicy policy, HumanHandicap handicap, Func<Frame> frame) {
+      return new TeamShift(ShiftDriver.Live(frame), workerCount, policy, handicap);
+    }
+
+    public void TickLive() {
+      RefreshFloor();
+      foreach (var worker in Workers) {
+        worker.Tick();
+      }
+      Measurement.Sample();
+      AfterTick?.Invoke(this);
+    }
+
+    public ShiftMeasurement FinishLive() {
+      foreach (var worker in Workers) {
+        worker.EndJob();
+      }
+      Measurement.Finish();
+      return Measurement;
     }
 
     public void Dispose() {

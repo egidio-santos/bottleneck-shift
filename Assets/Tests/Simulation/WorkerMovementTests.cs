@@ -97,6 +97,67 @@ namespace BottleneckShift.Simulation.Tests {
     }
 
     [Test]
+    public void Dash_BeatsWalkingOverAThreeAndAHalfMetreHop() {
+      using var walker = ShiftDriver.Create();
+      using var dasher = ShiftDriver.Create();
+      var hop = FP._3 + FP._0_50;
+
+      int TicksToCover(ShiftDriver driver, bool dash) {
+        var worker = driver.WorkerOf(0);
+        driver.Face(0, FPVector2.Right);
+        var start = driver.PositionOf(worker).X;
+        driver.SetMove(0, FPVector2.Right);
+        if (dash) {
+          driver.SetButton(0, DriverButton.Dash, true);
+        }
+        var ticks = 0;
+        while (driver.PositionOf(worker).X - start < hop && ticks < 5 * ShiftDriver.TicksPerSecond) {
+          driver.Step();
+          driver.SetButton(0, DriverButton.Dash, false);
+          ticks++;
+        }
+        return ticks;
+      }
+
+      var walking = TicksToCover(walker, false);
+      var dashing = TicksToCover(dasher, true);
+      Assert.That(dashing, Is.LessThan(walking * 0.65f), $"dash and walk took {dashing} ticks, walking {walking} ticks");
+    }
+
+    [Test]
+    public void Dash_WhileCarrying_TakesTheToteAlong() {
+      using var driver = ShiftDriver.Create();
+      driver.StartShift();
+      driver.ReleaseAt(0, "Flange rack", 1);
+      var tote = driver.CarriedTote(0);
+      driver.Face(0, FPVector2.Down);
+      var start = driver.PositionOf(driver.WorkerOf(0));
+
+      driver.Press(0, DriverButton.Dash);
+      driver.Step(20);
+
+      Assert.That(start.Y - driver.PositionOf(driver.WorkerOf(0)).Y > FP._1, "the dash did not move the Worker");
+      Assert.AreEqual(TotePlace.Carried, driver.ToteState(tote).Place);
+      Assert.AreEqual(tote, driver.WorkerState(0).Tote);
+    }
+
+    [Test]
+    public void Dash_IntoAStandingTeammate_StopsWithoutShovingThem() {
+      using var driver = ShiftDriver.Create(players: 2);
+      var standing = driver.PositionOf(driver.WorkerOf(1));
+      var dasher = driver.WorkerOf(0);
+      driver.Frame.Unsafe.GetPointer<Transform2D>(dasher)->Position = standing + new FPVector2(-1, 0);
+      driver.Face(0, FPVector2.Right);
+
+      driver.Press(0, DriverButton.Dash);
+      driver.Step(20);
+
+      var standingNow = driver.PositionOf(driver.WorkerOf(1));
+      Assert.That(driver.PositionOf(dasher).X < standingNow.X - driver.Worker.Radius, "the dash passed through the teammate");
+      Assert.That((standingNow - standing).Magnitude < FP._0_10, $"standing teammate was shoved from {standing} to {standingNow}");
+    }
+
+    [Test]
     public void FloorTote_BlocksWorkers_CarriedToteDoesNot() {
       using var driver = ShiftDriver.Create(players: 2);
       driver.StartShift();

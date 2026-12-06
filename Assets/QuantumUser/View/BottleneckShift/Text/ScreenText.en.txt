@@ -49,6 +49,8 @@ prompt.use.WorkParts = Work parts
 prompt.use.WorkParts.Saw = Saw
 prompt.use.WorkParts.Mill = Mill
 prompt.use.Throw = Throw
+prompt.dash = Dash
+prompt.pad.dash = B
 
 refusal.ToteAtLimit = Tote is full
 refusal.OtherPartType = Tote holds other parts
@@ -60,6 +62,7 @@ refusal.MachineInRun = Machine is running
 refusal.MachineBlocked = Take the finished tote off first
 refusal.NoToteOnMachine = Put a tote on first
 refusal.RunNotFinished = Finish the parts first
+refusal.TwoAlreadyWorking = Two are already working here
 
 hud.timeLeft = Time left
 hud.cash = Cash
@@ -152,3 +155,7 @@ report.orders = ORDERS
 report.completed = Completed
 report.late = Completed late
 report.cancelled = Cancelled
+report.openAtEnd = Still open at the end
+report.openOrder = {0} {1} of {2}
+report.openOrderAndNext = {0}, {1}
+report.bottleneckUnclear = Too little ran to tell

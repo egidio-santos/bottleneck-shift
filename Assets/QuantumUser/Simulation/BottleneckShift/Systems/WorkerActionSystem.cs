@@ -150,7 +150,7 @@ namespace Quantum {
           break;
         case UseAction.WorkParts:
           f.Unsafe.GetPointer<Worker>(workerEntity)->IsWorkingParts = true;
-          MachineRuns.WorkByHand(f, f.Unsafe.GetPointer<Machine>(target));
+          MachineRuns.WorkByHand(f, f.Unsafe.GetPointer<Machine>(target), workerEntity);
           break;
         case UseAction.Throw:
           f.Unsafe.GetPointer<Worker>(workerEntity)->AimTicks += 1;

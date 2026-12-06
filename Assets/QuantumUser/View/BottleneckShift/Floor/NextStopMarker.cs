@@ -8,7 +8,7 @@ namespace BottleneckShift.View {
     const float ArmWidth = 0.1f;
     const float FlowPerSecond = 1.4f;
     const float FirstGap = 0.25f;
-    const float SideStepPerPlayer = 0.5f;
+    const float SideStepPerPlayer = 0.35f;
 
     readonly Transform _root;
     readonly Renderer[] _arms = new Renderer[ChevronCount * 2];

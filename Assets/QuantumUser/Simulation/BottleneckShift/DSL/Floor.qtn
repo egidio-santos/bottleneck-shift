@@ -49,6 +49,8 @@ component Machine {
   Int32 RunElapsedTicks;
   Int32 RunLengthTicks;
   Int32 RunAdvancedOnTick;
+  array<entity_ref>[2] Hands;
+  array<Int32>[2] HandsWorkedOnTick;
   Boolean Blocked;
   MachineActivity Activity;
   Int32 TicksInRun;

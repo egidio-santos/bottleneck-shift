@@ -29,6 +29,8 @@ namespace BottleneckShift.Simulation.Tests {
 
     public float PurposefulShare => Ticks > 0 ? (float)PurposefulTicks / Ticks : 0f;
 
+    public float WorkShare => Ticks > 0 ? (float)(PurposefulTicks - ActivityTicks[(int)WorkerActivity.Thinking]) / Ticks : 0f;
+
     public static bool IsPurposeful(WorkerActivity a) => a != WorkerActivity.Idle && a != WorkerActivity.Waiting && a != WorkerActivity.WastedTrip;
   }
 
@@ -41,6 +43,7 @@ namespace BottleneckShift.Simulation.Tests {
     public int LongestIdleTicks;
     public int CurrentIdleTicks;
     public int FirstRunTick = -1;
+    public int TwoHandTicks;
   }
 
   public sealed class PaymentRecord {
@@ -223,6 +226,10 @@ namespace BottleneckShift.Simulation.Tests {
             bucket.OvenRunTicks++;
           }
         }
+        var hands = f.Unsafe.GetPointer<Machine>(_team.Map.Machines[i].Entity);
+        if (hands->HandOperated && hands->HandsWorkedOnTick[0] == f.Number && hands->HandsWorkedOnTick[1] == f.Number) {
+          mm.TwoHandTicks++;
+        }
       }
     }
 
@@ -293,16 +300,26 @@ namespace BottleneckShift.Simulation.Tests {
     public float MiddleOpenOrdersMean => MiddleTicks > 0 ? (float)MiddleOpenOrderTicks / MiddleTicks : 0f;
     public float MiddleShareTwoToFourOpen => MiddleTicks > 0 ? (float)MiddleTicksWithTwoToFourOpen / MiddleTicks : 0f;
     public float LastDueBeforeEndSeconds => (float)(ShiftTicks - LastDueTick) / Tps;
+    public float LastReleaseSeconds => Releases.Count > 0 ? (float)Releases.Max(r => r.Tick) / Tps : float.NaN;
+    public float LastPaymentSeconds => Payments.Count > 0 ? (float)Payments[Payments.Count - 1].Tick / Tps : float.NaN;
+    public int OrdersOpenAtEnd => Tally.OrdersOpen;
+    public float CrewAgainstLabour => MeanPurposefulShare > 0f ? OvenUtilization / MeanPurposefulShare : 0f;
+    public float MeanWorkShare => PerWorker.Average(w => w.WorkShare);
+    public float CrewAgainstWork => MeanWorkShare > 0f ? OvenUtilization / MeanWorkShare : 0f;
+    public float TwoHandShare => PerMachine.Sum(m => m.TwoHandTicks) / (float)Math.Max(1, ShiftTicks);
+    public TimelineBucket LastBucket => Timeline.Count > 0 ? Timeline[Timeline.Count - 1] : new TimelineBucket();
+    public float LastBucketBusyShare => (float)LastBucket.PurposefulWorkerTicks / Math.Max(1, LastBucket.WorkerTicks);
+    public bool LastBucketBusiest => Timeline.All(b => (float)b.PurposefulWorkerTicks / Math.Max(1, b.WorkerTicks) <= LastBucketBusyShare + 0.005f);
 
     public static string AcceptanceHeader =>
-      "| Run | Purposeful mean (min) | Idle >5 s count / longest | First pay | Oven run (busiest) | Net | vs target | Late / cancelled | Open mid mean (min-max, 2-4 share) | Last due before end |\n" +
-      "|---|---|---|---|---|---|---|---|---|---|";
+      "| Run | Purposeful mean (min) | Idle >5 s count / longest | First pay | Oven run (busiest) | Net | vs target | Late / cancelled / open at end | Last release / last pay | Last 30 s busy (busiest), paid | Crew / labour (without reaction time) | Two hands |\n" +
+      "|---|---|---|---|---|---|---|---|---|---|---|---|";
 
     public string AcceptanceRow =>
       $"| {Label} | {Pct(MeanPurposefulShare)} ({Pct(MinPurposefulShare)}) | {IdleStretchesOverLimit} / {Sec(LongestWorkerIdleTicks)} | " +
       $"{(Payments.Count > 0 ? FirstPaymentSeconds.ToString("0") + "s" : "-")} | {Pct(OvenUtilization)} ({(OvenBusiestMachine ? "yes" : "no")}) | " +
-      $"{Euros(Money.NetProfitCents)} | {(NetAgainstTarget >= 0 ? "+" : "")}{Pct(NetAgainstTarget)} | {Tally.OrdersCompletedLate} / {Tally.OrdersCancelled} | " +
-      $"{MiddleOpenOrdersMean:0.0} ({(MiddleTicks > 0 ? MiddleOpenOrdersMin : 0)}-{MiddleOpenOrdersMax}, {Pct(MiddleShareTwoToFourOpen)}) | {LastDueBeforeEndSeconds:0}s |";
+      $"{Euros(Money.NetProfitCents)} | {(NetAgainstTarget >= 0 ? "+" : "")}{Pct(NetAgainstTarget)} | {Tally.OrdersCompletedLate} / {Tally.OrdersCancelled} / {OrdersOpenAtEnd} | " +
+      $"{LastReleaseSeconds:0}s / {LastPaymentSeconds:0}s | {Pct(LastBucketBusyShare)} ({(LastBucketBusiest ? "yes" : "no")}), {LastBucket.Payments} | {CrewAgainstLabour:0.00} ({CrewAgainstWork:0.00}) | {Pct(TwoHandShare)} |";
 
     static string Euros(long cents) => (cents / 100.0).ToString("0");
 
@@ -333,7 +350,7 @@ namespace BottleneckShift.Simulation.Tests {
       s.AppendLine("Payments: " + string.Join(", ", Payments.Select(p => $"{Sec(p.Tick)} {p.What} {Euros(p.AmountCents)}{(p.Late ? " late" : "")}")));
       s.AppendLine("Releases: " + string.Join(", ", Releases.Select(r => $"{Sec(r.Tick)} {r.Parts}{_team.Driver.Shift.PartTypes[r.PartType].Name[0]}")));
       foreach (var m in PerMachine) {
-        s.AppendLine($"  {m.Name}: run {Pct(m.RunShare)} setup {Pct(m.SetupShare)} blocked {Pct(m.BlockedShare)} idle {Pct(m.IdleShare)}, longest idle {Sec(m.LongestIdleTicks)}, first run {Sec(Math.Max(0, m.FirstRunTick))}");
+        s.AppendLine($"  {m.Name}: run {Pct(m.RunShare)} setup {Pct(m.SetupShare)} blocked {Pct(m.BlockedShare)} idle {Pct(m.IdleShare)}, longest idle {Sec(m.LongestIdleTicks)}, first run {Sec(Math.Max(0, m.FirstRunTick))}, two hands {Sec(m.TwoHandTicks)}");
       }
       foreach (var w in PerWorker) {
         var shares = string.Join(" ", Enum.GetValues(typeof(WorkerActivity)).Cast<WorkerActivity>()

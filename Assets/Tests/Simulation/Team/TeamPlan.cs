@@ -47,17 +47,16 @@ namespace BottleneckShift.Simulation.Tests {
     public static string Unload(int machine) => "unload " + machine;
     public static string Tote(EntityRef tote) => "tote " + tote;
     public static string Spot(int spot) => "spot " + spot;
+    public static string Together(int machine) => "together " + machine;
     public const string Release = "release";
   }
 
   public sealed unsafe class TeamPlan {
     const int Tps = ShiftDriver.TicksPerSecond;
-    const float ReleaseHandlingSeconds = 8f;
-    const float HandlingBetweenMachinesSeconds = 4f;
-    const float CarryToDockSeconds = 5f;
     const float SetupSkipBonusSeconds = 6f;
     const float MinThrowMetres = 1.5f;
     const float ThrowRangeMarginMetres = 0.5f;
+    const float MinSecondsWorkedTogether = 1f;
 
     static readonly Vector2[] Sides = { Vector2.down, Vector2.up, Vector2.left, Vector2.right };
 
@@ -164,6 +163,13 @@ namespace BottleneckShift.Simulation.Tests {
         Claims.Take(TeamClaims.Release, w);
         name = $"release {parts} {Shift.PartTypes[partType].Name}";
         return Release(w, partType, parts);
+      }
+      if (Policy.WorkMachinesTogether) {
+        var together = MachineToWorkTogether(w);
+        if (together >= 0 && Claims.Take(TeamClaims.Together(together), w)) {
+          name = "work " + Map.Machines[together].Name + " together";
+          return WorkTogether(w, together);
+        }
       }
       var dodge = DodgeSpot(w);
       if (dodge.HasValue) {
@@ -469,6 +475,48 @@ namespace BottleneckShift.Simulation.Tests {
       }
     }
 
+    int MachineToWorkTogether(WorkerScript w) {
+      var best = -1;
+      var bestWalk = float.MaxValue;
+      var walkSpeed = Driver.Worker.Speed.AsFloat;
+      for (int m = 0; m < MachineCount; m++) {
+        var machine = F.Unsafe.GetPointer<Machine>(Map.Machines[m].Entity);
+        if (!machine->HandOperated || !machine->InRun || HandsWorking(machine) != 1 || !Claims.IsFreeFor(TeamClaims.Together(m), w)) {
+          continue;
+        }
+        var walkSeconds = (w.FreeSlotOf(Map.Machines[m]) - w.Position).magnitude / walkSpeed;
+        var secondsLeftTogether = (float)(machine->RunLengthTicks - machine->RunElapsedTicks) / Tps / 2f;
+        if (secondsLeftTogether > walkSeconds + MinSecondsWorkedTogether && walkSeconds < bestWalk) {
+          best = m;
+          bestWalk = walkSeconds;
+        }
+      }
+      return best;
+    }
+
+    int HandsWorking(Machine* machine) {
+      var hands = 0;
+      for (int hand = 0; hand < MachineRuns.HandsAtMost; hand++) {
+        if (machine->HandsWorkedOnTick[hand] >= F.Number - 1 && F.Exists(machine->Hands[hand])) {
+          hands++;
+        }
+      }
+      return hands;
+    }
+
+    IEnumerable<WorkerActivity> WorkTogether(WorkerScript w, int m) {
+      var station = Map.Machines[m];
+      foreach (var a in w.WalkTo(w.FreeSlotOf(station))) yield return a;
+      foreach (var a in w.Face(station.Box.NearestPoint(w.Position))) yield return a;
+      if (w.Target == station.Entity && MachineAt(m).InRun) {
+        foreach (var a in w.HoldUse(() => MachineAt(m).InRun && w.Target == station.Entity,
+                   () => F.Get<Worker>(w.Entity).IsWorkingParts ? WorkerActivity.WorkingParts : WorkerActivity.Waiting, 30 * Tps)) {
+          yield return a;
+        }
+      }
+      Claims.Drop(TeamClaims.Together(m), w);
+    }
+
     IEnumerable<WorkerActivity> Release(WorkerScript w, int partType, int parts) {
       var rack = Map.Racks[partType];
       foreach (var a in w.WalkTo(w.FreeSlotOf(rack))) yield return a;
@@ -720,14 +768,14 @@ namespace BottleneckShift.Simulation.Tests {
           continue;
         }
         var machine = MachineAt(m);
-        upstream += parts * (float)machine.ProcessTimeTicks / Tps + HandlingBetweenMachinesSeconds;
+        upstream += parts * (float)machine.ProcessTimeTicks / Tps + Policy.HandlingBetweenMachinesSeconds;
         if (machine.SetUpFor != partType) {
           upstream += (float)machine.SetupTimeTicks / Tps;
         }
       }
-      var reachesOven = now + ReleaseHandlingSeconds + upstream;
+      var reachesOven = now + Policy.ReleaseHandlingSeconds + upstream;
       var ovenSetup = oven.SetUpFor != partType ? (float)oven.SetupTimeTicks / Tps : 0f;
-      var shipped = Mathf.Max(reachesOven, ovenFreeAt) + ovenSetup + parts * OvenProcessSeconds + CarryToDockSeconds;
+      var shipped = Mathf.Max(reachesOven, ovenFreeAt) + ovenSetup + parts * OvenProcessSeconds + Policy.CarryToDockSeconds;
       return shipped <= end;
     }
   }

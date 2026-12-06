@@ -95,6 +95,9 @@ MonoBehaviour:
     HandOperated: 1
     ProcessSecondsByWorkerCount:
     - RawValue: 32768
+    - RawValue: 39322
+    - RawValue: 42598
+    - RawValue: 45875
     SetupSecondsByWorkerCount:
     - RawValue: 65536
     View:
@@ -121,6 +124,9 @@ MonoBehaviour:
     HandOperated: 1
     ProcessSecondsByWorkerCount:
     - RawValue: 45875
+    - RawValue: 52429
+    - RawValue: 58982
+    - RawValue: 65536
     SetupSecondsByWorkerCount:
     - RawValue: 65536
     View:

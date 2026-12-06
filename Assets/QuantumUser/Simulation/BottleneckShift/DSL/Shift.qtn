@@ -25,7 +25,8 @@ enum RefusalReason {
   MachineInRun,
   MachineBlocked,
   NoToteOnMachine,
-  RunNotFinished
+  RunNotFinished,
+  TwoAlreadyWorking
 }
 
 struct ShiftMoney {
